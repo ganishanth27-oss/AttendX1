@@ -1,50 +1,23 @@
-# Python
-__pycache__/
-*.py[cod]
-*.pyo
 .venv/
 venv/
 env/
 
-# Environment / secrets
+__pycache__/
+*.pyc
+
 .env
-.env.*
-!.env.example
 
-# SQLite database
+database.db
 *.db
-*.sqlite
-*.sqlite3
 
-# Face data
+dataset/
+
 face/student_faces/
-face/dataset/
-face/faces/
+
+face/trainer/trained_model.yml
 face/trainer/trainer.yml
-face/trainer/*.yml
 face/trainer/student_mapping.txt
 
-# Camera / generated files
-*.jpg
-*.jpeg
-*.png
+attendance_report.xlsx
 
-# Excel reports
-*.xlsx
-
-# Firebase credentials
-firebase*.json
-serviceAccount*.json
-*serviceAccount*.json
-
-# Flask
-instance/
-.flaskenv
-
-# IDE
 .vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
