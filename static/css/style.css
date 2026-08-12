@@ -1,0 +1,80 @@
+body {
+    background: #f5f7fb;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+
+.card {
+    border: none;
+    border-radius: 15px;
+}
+
+
+.card-body {
+    padding: 30px;
+}
+
+
+h2 {
+    font-weight: bold;
+}
+
+
+.btn {
+    margin-right: 10px;
+}
+
+
+.table {
+    vertical-align: middle;
+}
+
+
+.table th,
+.table td {
+    text-align: center;
+    vertical-align: middle;
+}
+
+
+.table th:first-child,
+.table td:first-child {
+    text-align: left;
+}
+
+
+.badge {
+    font-size: 0.85rem;
+    padding: 8px 10px;
+}
+
+
+@media print {
+
+    .btn {
+        display: none !important;
+    }
+
+    nav {
+        display: none !important;
+    }
+
+    body {
+        background: white !important;
+    }
+
+    .container {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+    }
+
+    h2 {
+        text-align: center;
+    }
+
+    .card {
+        box-shadow: none !important;
+    }
+
+}

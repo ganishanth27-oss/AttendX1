@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>
+        {% block title %}
+        Face Attendance System
+        {% endblock %}
+    </title>
+
+    <!-- Bootstrap -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <style>
+
+        body {
+            background-color: #f5f7fb;
+            margin: 0;
+        }
+
+        /* =========================
+           SIDEBAR
+        ========================= */
+
+        .sidebar {
+            width: 250px;
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            background: #212529;
+            color: white;
+            padding: 20px;
+        }
+
+        .sidebar-title {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .sidebar a {
+            display: block;
+            color: white;
+            text-decoration: none;
+            padding: 12px 15px;
+            margin-bottom: 8px;
+            border-radius: 8px;
+        }
+
+        .sidebar a:hover {
+            background-color: #343a40;
+        }
+
+        .sidebar .logout {
+            margin-top: 30px;
+            background-color: #dc3545;
+        }
+
+        .sidebar .logout:hover {
+            background-color: #bb2d3b;
+        }
+
+        /* =========================
+           MAIN CONTENT
+        ========================= */
+
+        .main-content {
+            margin-left: 250px;
+            padding: 30px;
+        }
+
+        /* =========================
+           TOP BAR
+        ========================= */
+
+        .topbar {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .admin-name {
+            font-weight: bold;
+        }
+
+        /* =========================
+           MOBILE
+        ========================= */
+
+        @media (max-width: 768px) {
+
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+
+            .main-content {
+                margin-left: 0;
+                padding: 15px;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+{% if session.get("admin") %}
+
+<!-- =========================
+     SIDEBAR
+========================= -->
+
+<div class="sidebar">
+
+    <div class="sidebar-title">
+        Face Track
+    </div>
+
+
+    <a href="/dashboard">
+        🏠 Dashboard
+    </a>
+
+
+    <a href="/students">
+        👨‍🎓 Students
+    </a>
+
+
+    <a href="/register">
+        ➕ Register Student
+    </a>
+
+
+    <a href="/start_attendance">
+        📷 Take Attendance
+    </a>
+
+
+    <a href="/attendance">
+        📋 Attendance
+    </a>
+
+
+    <a href="/reports">
+        📊 Reports
+    </a>
+
+
+    <a href="/admin_profile">
+        👤 Admin Profile
+    </a>
+
+
+    <a
+        href="/logout"
+        class="logout"
+    >
+        🚪 Logout
+    </a>
+
+</div>
+
+{% endif %}
+
+
+<!-- =========================
+     MAIN CONTENT
+========================= -->
+
+<div class="main-content">
+
+
+    {% if session.get("admin") %}
+
+    <div class="topbar">
+
+        <div>
+            <strong>
+                Face Recognition Attendance System
+            </strong>
+        </div>
+
+        <div class="admin-name">
+
+            👤
+            {{ session.get("admin") }}
+
+        </div>
+
+    </div>
+
+    {% endif %}
+
+
+    <!-- PAGE CONTENT -->
+
+    {% block content %}
+
+    {% endblock %}
+
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}
+Register Student
+{% endblock %}
+
+{% block content %}
+
+<div class="container mt-5">
+
+    <div class="card shadow">
+
+        <div class="card-body">
+
+            <h2 class="mb-4">
+                Register Student
+            </h2>
+
+            <form method="POST" action="/register">
+
+                <!-- Student Name -->
+                <div class="mb-3">
+
+                    <label class="form-label">
+                        Student Name
+                    </label>
+
+                    <input
+                        type="text"
+                        name="name"
+                        class="form-control"
+                        placeholder="Enter student name"
+                        required
+                    >
+
+                </div>
+
+
+                <!-- Register Number -->
+                <div class="mb-3">
+
+                    <label class="form-label">
+                        Register Number
+                    </label>
+
+                    <input
+                        type="text"
+                        name="register_no"
+                        class="form-control"
+                        placeholder="Enter register number"
+                        required
+                    >
+
+                </div>
+
+
+                <!-- College ID -->
+                <div class="mb-3">
+
+                    <label class="form-label">
+                        College ID
+                    </label>
+
+                    <input
+                        type="text"
+                        name="college_id"
+                        class="form-control"
+                        placeholder="Enter college ID"
+                        required
+                    >
+
+                </div>
+
+
+                <!-- Department -->
+                <div class="mb-3">
+
+                    <label class="form-label">
+                        Department
+                    </label>
+
+                    <select
+                        name="department"
+                        class="form-select"
+                        required
+                    >
+
+                        <option value="">
+                            Select Department
+                        </option>
+
+                        <option value="CSE">
+                            CSE
+                        </option>
+
+                        <option value="ECE">
+                            ECE
+                        </option>
+
+                        <option value="EEE">
+                            EEE
+                        </option>
+
+                        <option value="MECH">
+                            MECH
+                        </option>
+
+                        <option value="CIVIL">
+                            CIVIL
+                        </option>
+
+                        <option value="IT">
+                            IT
+                        </option>
+
+                         <option value="IT">
+                            AIDS
+                        </option>
+
+                         <option value="IT">
+                            CSBS
+                        </option>
+
+                         <option value="IT">
+                            AERO
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- Year -->
+                <div class="mb-3">
+
+                    <label class="form-label">
+                        Year
+                    </label>
+
+                    <select
+                        name="year"
+                        class="form-select"
+                        required
+                    >
+
+                        <option value="">
+                            Select Year
+                        </option>
+
+                        <option value="1">
+                            1st Year
+                        </option>
+
+                        <option value="2">
+                            2nd Year
+                        </option>
+
+                        <option value="3">
+                            3rd Year
+                        </option>
+
+                        <option value="4">
+                            4th Year
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- Buttons -->
+                <div class="mt-4">
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                    >
+                        Register Student
+                    </button>
+
+                    <a
+                        href="/dashboard"
+                        class="btn btn-secondary"
+                    >
+                        Back to Dashboard
+                    </a>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

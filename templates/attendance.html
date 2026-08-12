@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Records{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2>Attendance Records</h2>
+        <p class="text-muted mb-0">AI-assisted attendance with human final authority</p>
+    </div>
+    <div>
+        <a href="/attendance_history" class="btn btn-outline-dark me-2">Audit History</a>
+        <a href="/reports" class="btn btn-warning me-2">Reports</a>
+        <a href="/export_excel" class="btn btn-success">Export Excel</a>
+    </div>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <h5 class="mb-3">Manual Attendance Correction</h5>
+        <form method="POST" action="/attendance/manual" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Register Number</label>
+                <input type="text" name="register_no" class="form-control" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Final Status</label>
+                <select name="final_status" class="form-select" required>
+                    <option value="Present">Present</option>
+                    <option value="Absent">Absent</option>
+                    <option value="Cleared">Cleared</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Session</label>
+                <input type="text" name="session_id" class="form-control" placeholder="20260810-morning">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Reason</label>
+                <input type="text" name="reason" class="form-control" placeholder="Student present but face not recognized" required>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow">
+    <div class="card-body">
+        {% if attendance %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>Student</th>
+                        <th>Register No</th>
+                        <th>Department</th>
+                        <th>Date</th>
+                        <th>Session</th>
+                        <th>AI Status</th>
+                        <th>Distance</th>
+                        <th>Human Review</th>
+                        <th>Final Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in attendance %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>
+                            {% if row["name"] %}
+                                <strong>{{ row["name"] }}</strong>
+                            {% else %}
+                                <span class="text-danger">Student Not Found</span>
+                            {% endif %}
+                        </td>
+                        <td><strong>{{ row["register_no"] }}</strong></td>
+                        <td>{{ row["department"] or "-" }} / {{ row["year"] or "-" }}</td>
+                        <td>{{ row["attendance_date"] }}<br><small class="text-muted">{{ row["attendance_time"] }}</small></td>
+                        <td>{{ row["session_id"] or "daily" }}</td>
+                        <td><span class="badge bg-info text-dark">{{ row["ai_status"] or "Present" }}</span></td>
+                        <td>{{ "%.2f"|format(row["ai_confidence"]) if row["ai_confidence"] is not none else "-" }}</td>
+                        <td>
+                            {% if row["review_status"] == "Needs Verification" %}
+                                <span class="badge bg-warning text-dark">Needs Verification</span>
+                            {% elif row["review_status"] == "Human Verified" %}
+                                <span class="badge bg-primary">Human Verified</span>
+                            {% else %}
+                                <span class="badge bg-success">Auto Approved</span>
+                            {% endif %}
+                            {% if row["reviewed_by"] %}
+                                <div><small class="text-muted">By {{ row["reviewed_by"] }}</small></div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% set status = row["final_status"] or "Present" %}
+                            {% if status == "Present" %}
+                                <span class="badge bg-success">Present</span>
+                            {% elif status == "Absent" %}
+                                <span class="badge bg-danger">Absent</span>
+                            {% elif status == "Cleared" %}
+                                <span class="badge bg-secondary">Cleared</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">{{ status }}</span>
+                            {% endif %}
+                        </td>
+                        <td style="min-width: 260px;">
+                            <form method="POST" action="/attendance/{{ row['id'] }}/review" class="d-flex gap-2 flex-wrap">
+                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Correction reason" required>
+                                <button name="action" value="confirm_present" class="btn btn-sm btn-success" onclick="return confirm('Confirm this student as Present?')">Present</button>
+                                <button name="action" value="mark_absent" class="btn btn-sm btn-danger" onclick="return confirm('Mark this student Absent?')">Absent</button>
+                                <button name="action" value="clear" class="btn btn-sm btn-secondary" onclick="return confirm('Clear this attendance without deleting history?')">Clear</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info text-center">
+            <h5>No attendance records found.</h5>
+            <p class="mb-0">Attendance will appear here after face recognition or manual entry.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="mt-4">
+    <a href="/dashboard" class="btn btn-secondary">Back to Dashboard</a>
+</div>
+
+{% endblock %}

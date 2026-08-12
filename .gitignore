@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# SQLite database
+*.db
+*.sqlite
+*.sqlite3
+
+# Face data
+face/student_faces/
+face/dataset/
+face/faces/
+face/trainer/trainer.yml
+face/trainer/*.yml
+face/trainer/student_mapping.txt
+
+# Camera / generated files
+*.jpg
+*.jpeg
+*.png
+
+# Excel reports
+*.xlsx
+
+# Firebase credentials
+firebase*.json
+serviceAccount*.json
+*serviceAccount*.json
+
+# Flask
+instance/
+.flaskenv
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

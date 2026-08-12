@@ -1,0 +1,1005 @@
+{% extends "base.html" %}
+
+{% block title %}
+Dashboard
+{% endblock %}
+
+{% block content %}
+
+<!-- ===================================================== -->
+<!-- PAGE TITLE -->
+<!-- ===================================================== -->
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+        <h1 class="mb-1">
+            <h1>Face Track</h1>
+        </h1>
+
+        <p class="text-muted mb-0">
+            Admin Dashboard
+        </p>
+    </div>
+
+</div>
+
+
+<!-- ===================================================== -->
+<!-- DASHBOARD CARDS -->
+<!-- ===================================================== -->
+
+<div class="row">
+
+    <!-- TOTAL STUDENTS -->
+
+    <div class="col-md-4 col-lg-2 mb-3">
+
+        <div class="card shadow h-100">
+
+            <div class="card-body text-center">
+
+                <h6 class="text-muted">
+                    Total Students
+                </h6>
+
+                <h2
+                    id="totalStudents"
+                    class="fw-bold"
+                >
+                    {{ total_students }}
+                </h2>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- FULL PRESENT -->
+
+    <div class="col-md-4 col-lg-2 mb-3">
+
+        <div class="card shadow h-100">
+
+            <div class="card-body text-center">
+
+                <h6 class="text-muted">
+                    Full Present
+                </h6>
+
+                <h2
+                    id="fullPresent"
+                    class="fw-bold text-success"
+                >
+                    {{ today_attendance }}
+                </h2>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- PARTIAL -->
+
+    <div class="col-md-4 col-lg-2 mb-3">
+
+        <div class="card shadow h-100">
+
+            <div class="card-body text-center">
+
+                <h6 class="text-muted">
+                    Partial
+                </h6>
+
+                <h2
+                    id="partialPresent"
+                    class="fw-bold text-warning"
+                >
+                    {{ today_partial }}
+                </h2>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ABSENT -->
+
+    <div class="col-md-4 col-lg-2 mb-3">
+
+        <div class="card shadow h-100">
+
+            <div class="card-body text-center">
+
+                <h6 class="text-muted">
+                    Absent
+                </h6>
+
+                <h2
+                    id="absentStudents"
+                    class="fw-bold text-danger"
+                >
+                    {{ today_absent }}
+                </h2>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ATTENDANCE PERCENTAGE -->
+
+    <div class="col-md-4 col-lg-2 mb-3">
+
+        <div class="card shadow h-100">
+
+            <div class="card-body text-center">
+
+                <h6 class="text-muted">
+                    Attendance %
+                </h6>
+
+                <h2
+                    id="attendancePercentage"
+                    class="fw-bold text-primary"
+                >
+                    {{ "%.1f"|format(attendance_percentage) }}%
+                </h2>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- DEPARTMENTS -->
+
+    <div class="col-md-4 col-lg-2 mb-3">
+
+        <div class="card shadow h-100">
+
+            <div class="card-body text-center">
+
+                <h6 class="text-muted">
+                    Departments
+                </h6>
+
+                <h2 class="fw-bold">
+                    {{ total_departments }}
+                </h2>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ===================================================== -->
+<!-- PERIOD BUTTONS -->
+<!-- ===================================================== -->
+
+<div class="card shadow mt-4">
+
+    <div class="card-body">
+
+        <h3 class="mb-3">
+            Today's Attendance
+        </h3>
+
+        <p class="text-muted">
+            Select a period to start face recognition.
+        </p>
+
+
+        <a
+            href="/start_attendance?break_no=1"
+            class="btn btn-primary me-2 mb-2"
+        >
+            Start Period 1
+        </a>
+
+        <a
+            href="/start_attendance?break_no=2"
+            class="btn btn-primary me-2 mb-2"
+        >
+            Start Period 2
+        </a>
+
+
+        <a
+            href="/start_attendance?break_no=3"
+            class="btn btn-primary me-2 mb-2"
+        >
+            Start Period 3
+        </a>
+
+
+        <a
+            href="/start_attendance?break_no=4"
+            class="btn btn-primary me-2 mb-2"
+        >
+            Start Period 4
+        </a>
+
+    </div>
+
+</div>
+
+
+<!-- ===================================================== -->
+<!-- PERIOD COUNTS -->
+<!-- ===================================================== -->
+
+<div class="card shadow mt-4">
+
+    <div class="card-body">
+
+        <h3 class="mb-4">
+            Period-wise Attendance
+        </h3>
+
+
+        <div class="row">
+
+            <!-- PERIOD 1 -->
+
+            <div class="col-md-3 mb-3">
+
+                <div class="card border-primary">
+
+                    <div class="card-body text-center">
+
+                        <h5>
+                            Period 1
+                        </h5>
+
+                        <h2
+                            id="period1"
+                            class="text-primary"
+                        >
+                            {{ break_counts[1] }}
+                            /
+                            {{ total_students }}
+                        </h2>
+
+                        <p class="text-muted mb-0">
+                            Present
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- PERIOD 2 -->
+
+            <div class="col-md-3 mb-3">
+
+                <div class="card border-primary">
+
+                    <div class="card-body text-center">
+
+                        <h5>
+                            Period 2
+                        </h5>
+
+                        <h2
+                            id="period2"
+                            class="text-primary"
+                        >
+                            {{ break_counts[2] }}
+                            /
+                            {{ total_students }}
+                        </h2>
+
+                        <p class="text-muted mb-0">
+                            Present
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- PERIOD 3 -->
+
+            <div class="col-md-3 mb-3">
+
+                <div class="card border-primary">
+
+                    <div class="card-body text-center">
+
+                        <h5>
+                            Period 3
+                        </h5>
+
+                        <h2
+                            id="period3"
+                            class="text-primary"
+                        >
+                            {{ break_counts[3] }}
+                            /
+                            {{ total_students }}
+                        </h2>
+
+                        <p class="text-muted mb-0">
+                            Present
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- PERIOD 4 -->
+
+            <div class="col-md-3 mb-3">
+
+                <div class="card border-primary">
+
+                    <div class="card-body text-center">
+
+                        <h5>
+                            Period 4
+                        </h5>
+
+                        <h2
+                            id="period4"
+                            class="text-primary"
+                        >
+                            {{ break_counts[4] }}
+                            /
+                            {{ total_students }}
+                        </h2>
+
+                        <p class="text-muted mb-0">
+                            Present
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ===================================================== -->
+<!-- 4 PERIOD ATTENDANCE TABLE -->
+<!-- ===================================================== -->
+
+<div class="card shadow mt-4 mb-5">
+
+    <div class="card-body">
+
+        <h3 class="mb-4">
+            Today's 4-Period Attendance
+        </h3>
+
+
+        <div class="table-responsive">
+
+            <table
+                class="table table-bordered table-striped"
+            >
+
+                <thead class="table-dark">
+
+                    <tr>
+
+                        <th>
+                            Student
+                        </th>
+
+                        <th>
+                            Register No
+                        </th>
+
+                        <th>
+                            Period 1
+                        </th>
+
+                        <th>
+                            Period 2
+                        </th>
+
+                        <th>
+                            Period 3
+                        </th>
+
+                        <th>
+                            Period 4
+                        </th>
+
+                        <th>
+                            Total
+                        </th>
+
+                        <th>
+                            Overall
+                        </th>
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                    {% for student in student_attendance %}
+
+                    <tr>
+
+                        <td>
+                            {{ student.name }}
+                        </td>
+
+                        <td>
+                            {{ student.register_no }}
+                        </td>
+
+
+                        <!-- PERIOD 1 -->
+
+                        <td>
+
+                            {% if student.p1 %}
+
+                                <span
+                                    class="badge bg-success"
+                                >
+                                    ✓ Present
+                                </span>
+
+                            {% else %}
+
+                                <span
+                                    class="badge bg-danger"
+                                >
+                                    Absent
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+
+                        <!-- PERIOD 2 -->
+
+                        <td>
+
+                            {% if student.p2 %}
+
+                                <span
+                                    class="badge bg-success"
+                                >
+                                    ✓ Present
+                                </span>
+
+                            {% else %}
+
+                                <span
+                                    class="badge bg-danger"
+                                >
+                                    Absent
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+
+                        <!-- PERIOD 3 -->
+
+                        <td>
+
+                            {% if student.p3 %}
+
+                                <span
+                                    class="badge bg-success"
+                                >
+                                    ✓ Present
+                                </span>
+
+                            {% else %}
+
+                                <span
+                                    class="badge bg-danger"
+                                >
+                                    Absent
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+
+                        <!-- PERIOD 4 -->
+
+                        <td>
+
+                            {% if student.p4 %}
+
+                                <span
+                                    class="badge bg-success"
+                                >
+                                    ✓ Present
+                                </span>
+
+                            {% else %}
+
+                                <span
+                                    class="badge bg-danger"
+                                >
+                                    Absent
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+
+                        <!-- TOTAL -->
+
+                        <td>
+
+                            <strong>
+                                {{ student.count }}/4
+                            </strong>
+
+                        </td>
+
+
+                        <!-- OVERALL -->
+
+                        <td>
+
+                            {% if student.status == "Present" %}
+
+                                <span
+                                    class="badge bg-success"
+                                >
+                                    Present
+                                </span>
+
+                            {% elif student.status == "Partial" %}
+
+                                <span
+                                    class="badge bg-warning text-dark"
+                                >
+                                    Partial
+                                </span>
+
+                            {% else %}
+
+                                <span
+                                    class="badge bg-danger"
+                                >
+                                    Absent
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ===================================================== -->
+<!-- QUICK ACTIONS -->
+<!-- ===================================================== -->
+
+<div class="card shadow mt-4">
+
+    <div class="card-body">
+
+        <h4 class="mb-3">
+            Quick Actions
+        </h4>
+
+
+        <a
+            href="/register"
+            class="btn btn-primary me-2 mb-2"
+        >
+            Register Student
+        </a>
+
+
+        <a
+            href="/students"
+            class="btn btn-info me-2 mb-2"
+        >
+            Students
+        </a>
+
+
+        <a
+            href="/train_faces"
+            class="btn btn-dark me-2 mb-2"
+        >
+            Train Faces
+        </a>
+
+
+        <a
+            href="/attendance"
+            class="btn btn-secondary me-2 mb-2"
+        >
+            Attendance
+        </a>
+
+
+        <a
+            href="/reports"
+            class="btn btn-warning me-2 mb-2"
+        >
+            Reports
+        </a>
+
+
+        <a
+            href="/attendance_history"
+            class="btn btn-info me-2 mb-2"
+        >
+            Attendance History
+        </a>
+
+
+        <a
+            href="/export_excel"
+            class="btn btn-success me-2 mb-2"
+        >
+            Export Excel
+        </a>
+
+
+        <a
+            href="/change_password"
+            class="btn btn-dark me-2 mb-2"
+        >
+            Change Password
+        </a>
+
+
+        <a
+            href="/logout"
+            class="btn btn-danger mb-2"
+        >
+            Logout
+        </a>
+
+    </div>
+
+</div>
+
+
+<!-- ===================================================== -->
+<!-- DEPARTMENT CHART -->
+<!-- ===================================================== -->
+
+<div class="card shadow mt-4 mb-5">
+
+    <div class="card-body">
+
+        <h3 class="mb-4">
+            Students by Department
+        </h3>
+
+
+        <div
+            id="departmentData"
+            style="display: none;"
+        >
+
+            {% for row in department_data %}
+
+            <div
+                class="department-item"
+                data-department="{{ row['department'] }}"
+                data-total="{{ row['total'] }}"
+            >
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+
+        <div style="height: 400px;">
+
+            <canvas
+                id="departmentChart"
+            ></canvas>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ===================================================== -->
+<!-- CHART.JS -->
+<!-- ===================================================== -->
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+<script>
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function () {
+
+        const departmentItems =
+            document.querySelectorAll(
+                ".department-item"
+            );
+
+
+        const departments = [];
+
+        const totals = [];
+
+
+        departmentItems.forEach(
+            function (item) {
+
+                departments.push(
+                    item.dataset.department
+                );
+
+                totals.push(
+                    Number(
+                        item.dataset.total
+                    )
+                );
+
+            }
+        );
+
+
+        const chartElement =
+            document.getElementById(
+                "departmentChart"
+            );
+
+
+        if (
+            chartElement &&
+            departments.length > 0
+        ) {
+
+            new Chart(
+                chartElement,
+                {
+
+                    type: "bar",
+
+                    data: {
+
+                        labels: departments,
+
+                        datasets: [
+
+                            {
+
+                                label:
+                                    "Students",
+
+                                data:
+                                    totals
+
+                            }
+
+                        ]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        scales: {
+
+                            y: {
+
+                                beginAtZero: true,
+
+                                ticks: {
+
+                                    precision: 0
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+
+                }
+            );
+
+        }
+
+    }
+
+);
+
+</script>
+
+
+<!-- ===================================================== -->
+<!-- REAL-TIME DASHBOARD -->
+<!-- ===================================================== -->
+
+<script>
+
+function updateDashboard() {
+
+    fetch("/api/dashboard")
+
+        .then(
+            response => response.json()
+        )
+
+        .then(
+            data => {
+
+                if (data.error) {
+
+                    return;
+
+                }
+
+
+                /* TOTAL STUDENTS */
+
+                document.getElementById(
+                    "totalStudents"
+                ).innerText =
+                    data.total_students;
+
+
+                /* FULL PRESENT */
+
+                document.getElementById(
+                    "fullPresent"
+                ).innerText =
+                    data.present;
+
+
+                /* PARTIAL */
+
+                document.getElementById(
+                    "partialPresent"
+                ).innerText =
+                    data.partial;
+
+
+                /* ABSENT */
+
+                document.getElementById(
+                    "absentStudents"
+                ).innerText =
+                    data.absent;
+
+
+                /* PERCENTAGE */
+
+                document.getElementById(
+                    "attendancePercentage"
+                ).innerText =
+                    data.percentage + "%";
+
+
+                /* PERIOD 1 */
+
+                document.getElementById(
+                    "period1"
+                ).innerText =
+                    data.breaks["1"]
+                    + " / "
+                    + data.total_students;
+
+
+                /* PERIOD 2 */
+
+                document.getElementById(
+                    "period2"
+                ).innerText =
+                    data.breaks["2"]
+                    + " / "
+                    + data.total_students;
+
+
+                /* PERIOD 3 */
+
+                document.getElementById(
+                    "period3"
+                ).innerText =
+                    data.breaks["3"]
+                    + " / "
+                    + data.total_students;
+
+
+                /* PERIOD 4 */
+
+                document.getElementById(
+                    "period4"
+                ).innerText =
+                    data.breaks["4"]
+                    + " / "
+                    + data.total_students;
+
+            }
+        )
+
+        .catch(
+            error => {
+
+                console.log(
+                    "Dashboard update error:",
+                    error
+                );
+
+            }
+        );
+
+}
+
+
+/* First update */
+
+updateDashboard();
+
+
+/* Update every 3 seconds */
+
+setInterval(
+    updateDashboard,
+    3000
+);
+
+</script>
+
+{% endblock %}
