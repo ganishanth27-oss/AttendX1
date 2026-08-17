@@ -5,7 +5,8 @@ from flask import (
     redirect,
     session,
     send_file,
-    flash
+    flash,
+    jsonify
 )
 
 from werkzeug.security import check_password_hash
@@ -15,10 +16,13 @@ import sqlite3
 import subprocess
 import sys
 import os
+import cv2
+import numpy as np
 
 from datetime import datetime
 
 from firebase_service import firebase_service
+from face.recognize_faces import recognize_frame
 
 
 # =========================================================
@@ -1656,12 +1660,318 @@ def attendance_history():
 # =========================================================
 # REPORTS
 # =========================================================
+# =========================================================
+# ATTENDANCE REPORTS
+# =========================================================
 
-@app.route(
-    "/reports",
-    methods=["GET"]
-)
+@app.route("/reports", methods=["GET"])
 def reports():
+
+    if not login_required():
+        return redirect("/login")
+
+    # -----------------------------------------------------
+    # GET FILTER VALUES
+    # -----------------------------------------------------
+
+    search = request.args.get(
+        "search",
+        ""
+    ).strip()
+
+    from_date = request.args.get(
+        "from_date",
+        ""
+    ).strip()
+
+    to_date = request.args.get(
+        "to_date",
+        ""
+    ).strip()
+
+    conn = get_connection()
+
+    try:
+
+        # -------------------------------------------------
+        # MAIN REPORT QUERY
+        # -------------------------------------------------
+
+        query = """
+            SELECT
+
+                attendance.id AS id,
+
+                attendance.register_no AS register_no,
+
+                COALESCE(
+                    students.name,
+                    'Unknown Student'
+                ) AS name,
+
+                COALESCE(
+                    students.college_id,
+                    '-'
+                ) AS college_id,
+
+                COALESCE(
+                    students.department,
+                    '-'
+                ) AS department,
+
+                COALESCE(
+                    students.year,
+                    '-'
+                ) AS year,
+
+                attendance.attendance_date
+                    AS attendance_date,
+
+                attendance.attendance_time
+                    AS attendance_time,
+
+                attendance.session_id
+                    AS session_id,
+
+                attendance.break_no
+                    AS break_no,
+
+                COALESCE(
+                    attendance.ai_status,
+                    'Not Recognized'
+                ) AS ai_status,
+
+                attendance.ai_confidence
+                    AS ai_confidence,
+
+                COALESCE(
+                    attendance.human_status,
+                    ''
+                ) AS human_status,
+
+                COALESCE(
+                    attendance.final_status,
+                    'Present'
+                ) AS final_status,
+
+                COALESCE(
+                    attendance.review_status,
+                    'Auto Approved'
+                ) AS review_status,
+
+                attendance.reviewed_by
+                    AS reviewed_by,
+
+                attendance.reviewed_at
+                    AS reviewed_at,
+
+                attendance.correction_reason
+                    AS correction_reason
+
+            FROM attendance
+
+            LEFT JOIN students
+
+            ON attendance.register_no =
+               students.register_no
+
+            WHERE 1 = 1
+        """
+
+        parameters = []
+
+        # -------------------------------------------------
+        # REGISTER NUMBER FILTER
+        # -------------------------------------------------
+
+        if search:
+
+            query += """
+                AND attendance.register_no LIKE ?
+            """
+
+            parameters.append(
+                "%" + search + "%"
+            )
+
+        # -------------------------------------------------
+        # FROM DATE FILTER
+        # -------------------------------------------------
+
+        if from_date:
+
+            query += """
+                AND attendance.attendance_date >= ?
+            """
+
+            parameters.append(
+                from_date
+            )
+
+        # -------------------------------------------------
+        # TO DATE FILTER
+        # -------------------------------------------------
+
+        if to_date:
+
+            query += """
+                AND attendance.attendance_date <= ?
+            """
+
+            parameters.append(
+                to_date
+            )
+
+        # -------------------------------------------------
+        # ORDER
+        # -------------------------------------------------
+
+        query += """
+            ORDER BY
+
+                attendance.attendance_date DESC,
+
+                attendance.attendance_time DESC,
+
+                attendance.id DESC
+        """
+
+        # -------------------------------------------------
+        # EXECUTE QUERY
+        # -------------------------------------------------
+
+        attendance = conn.execute(
+            query,
+            parameters
+        ).fetchall()
+
+        # -------------------------------------------------
+        # TOTAL RECORDS
+        # -------------------------------------------------
+
+        total_records = len(
+            attendance
+        )
+
+        # -------------------------------------------------
+        # PRESENT COUNT
+        # -------------------------------------------------
+
+        present_count = conn.execute(
+            """
+            SELECT COUNT(*)
+
+            FROM attendance
+
+            WHERE COALESCE(
+                final_status,
+                'Present'
+            ) = 'Present'
+            """
+        ).fetchone()[0]
+
+        # -------------------------------------------------
+        # ABSENT COUNT
+        # -------------------------------------------------
+
+        absent_count = conn.execute(
+            """
+            SELECT COUNT(*)
+
+            FROM attendance
+
+            WHERE final_status = 'Absent'
+            """
+        ).fetchone()[0]
+
+        # -------------------------------------------------
+        # CLEARED COUNT
+        # -------------------------------------------------
+
+        cleared_count = conn.execute(
+            """
+            SELECT COUNT(*)
+
+            FROM attendance
+
+            WHERE final_status = 'Cleared'
+            """
+        ).fetchone()[0]
+
+    except Exception as e:
+
+        print(
+            "========================================"
+        )
+
+        print(
+            "REPORT DATABASE ERROR"
+        )
+
+        print(
+            type(e).__name__,
+            ":",
+            str(e)
+        )
+
+        print(
+            "DATABASE:",
+            DATABASE
+        )
+
+        print(
+            "========================================"
+        )
+
+        conn.close()
+
+        flash(
+            "Unable to load attendance reports.",
+            "danger"
+        )
+
+        return render_template(
+            "reports.html",
+            attendance=[],
+            total_records=0,
+            present_count=0,
+            absent_count=0,
+            cleared_count=0,
+            search=search,
+            from_date=from_date,
+            to_date=to_date
+        )
+
+    finally:
+
+        try:
+            conn.close()
+        except:
+            pass
+
+    # -----------------------------------------------------
+    # SEND DATA TO HTML
+    # -----------------------------------------------------
+
+    return render_template(
+        "reports.html",
+
+        attendance=attendance,
+
+        total_records=total_records,
+
+        present_count=present_count,
+
+        absent_count=absent_count,
+
+        cleared_count=cleared_count,
+
+        search=search,
+
+        from_date=from_date,
+
+        to_date=to_date
+    )
 
     if not login_required():
 
@@ -2718,6 +3028,240 @@ def export_excel():
         download_name=download_name
     )
 
+# =========================================================
+# WEB CAMERA FACE RECOGNITION API
+# =========================================================
+
+@app.route("/api/recognize", methods=["POST"])
+def api_recognize():
+
+    try:
+
+        # -------------------------------------------------
+        # CHECK FRAME
+        # -------------------------------------------------
+
+        if "frame" not in request.files:
+
+            return jsonify({
+                "success": False,
+                "status": "error",
+                "message": "No camera frame received."
+            }), 400
+
+        file = request.files["frame"]
+
+        if file.filename == "":
+
+            return jsonify({
+                "success": False,
+                "status": "error",
+                "message": "Empty camera frame."
+            }), 400
+
+        # -------------------------------------------------
+        # READ IMAGE
+        # -------------------------------------------------
+
+        image_bytes = file.read()
+
+        if not image_bytes:
+
+            return jsonify({
+                "success": False,
+                "status": "error",
+                "message": "Empty image data."
+            }), 400
+
+        # -------------------------------------------------
+        # CONVERT TO NUMPY
+        # -------------------------------------------------
+
+        image_array = np.frombuffer(
+            image_bytes,
+            dtype=np.uint8
+        )
+
+        # -------------------------------------------------
+        # DECODE JPEG
+        # -------------------------------------------------
+
+        frame = cv2.imdecode(
+            image_array,
+            cv2.IMREAD_COLOR
+        )
+
+        if frame is None:
+
+            return jsonify({
+                "success": False,
+                "status": "error",
+                "message": "Could not decode camera image."
+            }), 400
+
+        print()
+        print("------------------------------------------")
+        print("WEB CAMERA FRAME")
+        print("Original size:", frame.shape)
+
+        # -------------------------------------------------
+        # SAME PROCESSING AS LOCAL CAMERA
+        # -------------------------------------------------
+
+        # Flip horizontally
+        frame = cv2.flip(
+            frame,
+            1
+        )
+
+        # Resize to standard camera size
+        frame = cv2.resize(
+            frame,
+            (640, 480)
+        )
+
+        print(
+            "Processed size:",
+            frame.shape
+        )
+
+        # -------------------------------------------------
+        # RUN SAME FACE RECOGNITION
+        # -------------------------------------------------
+
+        result = recognize_frame(
+            frame
+        )
+
+        # -------------------------------------------------
+        # PRINT RESULT
+        # -------------------------------------------------
+
+        print(
+            "Web recognition result:",
+            result
+        )
+
+        print("------------------------------------------")
+        print()
+
+        # -------------------------------------------------
+        # RETURN JSON
+        # -------------------------------------------------
+
+        return jsonify(result)
+
+    except Exception as e:
+
+        print()
+        print("==========================================")
+        print("WEB CAMERA RECOGNITION ERROR")
+        print("==========================================")
+        print(
+            type(e).__name__,
+            ":",
+            str(e)
+        )
+        print("==========================================")
+        print()
+
+        return jsonify({
+            "success": False,
+            "status": "error",
+            "message": str(e)
+        }), 500
+
+# =========================================================
+# DATABASE DEBUG
+# =========================================================
+
+@app.route("/debug/database")
+def debug_database():
+
+    if not login_required():
+
+        return redirect("/login")
+
+    conn = get_connection()
+
+    try:
+
+        # Total attendance records
+
+        total = conn.execute(
+            """
+            SELECT COUNT(*)
+            FROM attendance
+            """
+        ).fetchone()[0]
+
+
+        # Last 10 records
+
+        rows = conn.execute(
+            """
+            SELECT
+
+                id,
+                register_no,
+                attendance_date,
+                attendance_time,
+                break_no,
+                final_status
+
+            FROM attendance
+
+            ORDER BY id DESC
+
+            LIMIT 10
+            """
+        ).fetchall()
+
+
+        result = []
+
+        for row in rows:
+
+            result.append({
+                "id": row["id"],
+                "register_no": row["register_no"],
+                "date": row["attendance_date"],
+                "time": row["attendance_time"],
+                "period": row["break_no"],
+                "status": row["final_status"]
+            })
+
+
+        return jsonify({
+
+            "database_path": DATABASE,
+
+            "database_exists":
+                os.path.exists(DATABASE),
+
+            "total_attendance_records":
+                total,
+
+            "latest_records":
+                result
+
+        })
+
+    except Exception as e:
+
+        return jsonify({
+
+            "error":
+                str(e),
+
+            "database_path":
+                DATABASE
+
+        }), 500
+
+    finally:
+
+        conn.close()
 
 # =========================================================
 # RUN APPLICATION

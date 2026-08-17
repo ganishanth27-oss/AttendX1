@@ -9,26 +9,152 @@ Attendance Reports
 <div class="container mt-4">
 
     <!-- ========================================= -->
-    <!-- PAGE TITLE -->
+    <!-- TITLE -->
     <!-- ========================================= -->
 
-    <h1 class="mb-4">
-        Attendance Reports
-    </h1>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+
+            <h1 class="fw-bold">
+                Attendance Reports
+            </h1>
+
+            <p class="text-muted mb-0">
+                Complete attendance history
+            </p>
+
+        </div>
+
+        <div>
+
+            <a
+                href="/attendance"
+                class="btn btn-outline-primary"
+            >
+                Attendance
+            </a>
+
+            <a
+                href="/dashboard"
+                class="btn btn-secondary"
+            >
+                Dashboard
+            </a>
+
+        </div>
+
+    </div>
 
 
     <!-- ========================================= -->
-    <!-- SEARCH / FILTER FORM -->
+    <!-- SUMMARY CARDS -->
     <!-- ========================================= -->
 
-    <div class="card shadow">
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+
+            <div class="card shadow-sm summary-card">
+
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        Total Records
+                    </h6>
+
+                    <h2 class="fw-bold">
+                        {{ total_records }}
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-3">
+
+            <div class="card shadow-sm summary-card">
+
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        Present
+                    </h6>
+
+                    <h2 class="fw-bold text-success">
+                        {{ present_count }}
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-3">
+
+            <div class="card shadow-sm summary-card">
+
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        Absent
+                    </h6>
+
+                    <h2 class="fw-bold text-danger">
+                        {{ absent_count }}
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-3">
+
+            <div class="card shadow-sm summary-card">
+
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        Cleared
+                    </h6>
+
+                    <h2 class="fw-bold text-secondary">
+                        {{ cleared_count }}
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ========================================= -->
+    <!-- SEARCH -->
+    <!-- ========================================= -->
+
+    <div class="card shadow mb-4">
+
         <div class="card-body">
 
             <h4 class="mb-3">
                 Search Attendance
             </h4>
 
-            <form method="GET" action="/reports">
+            <form
+                method="GET"
+                action="/reports"
+            >
 
                 <div class="row g-3 align-items-end">
 
@@ -44,7 +170,7 @@ Attendance Reports
                             type="text"
                             name="search"
                             class="form-control"
-                            placeholder="Search Register Number"
+                            placeholder="Example: 721425104072"
                             value="{{ search or '' }}"
                         >
 
@@ -87,7 +213,7 @@ Attendance Reports
                     </div>
 
 
-                    <!-- SEARCH -->
+                    <!-- SEARCH BUTTON -->
 
                     <div class="col-md-1">
 
@@ -119,34 +245,47 @@ Attendance Reports
             </form>
 
         </div>
+
     </div>
 
 
     <!-- ========================================= -->
-    <!-- DATE RANGE INFORMATION -->
+    <!-- FILTER INFORMATION -->
     <!-- ========================================= -->
 
-    {% if from_date or to_date or search %}
+    {% if search or from_date or to_date %}
 
-    <div class="alert alert-info mt-3">
+    <div class="alert alert-info">
 
         <strong>Applied Filters:</strong>
 
         {% if search %}
-            Register Number:
+
+        <span class="ms-2">
+            Register:
             <strong>{{ search }}</strong>
+        </span>
+
         {% endif %}
+
 
         {% if from_date %}
-            &nbsp; | &nbsp;
+
+        <span class="ms-2">
             From:
             <strong>{{ from_date }}</strong>
+        </span>
+
         {% endif %}
 
+
         {% if to_date %}
-            &nbsp; | &nbsp;
+
+        <span class="ms-2">
             To:
             <strong>{{ to_date }}</strong>
+        </span>
+
         {% endif %}
 
     </div>
@@ -155,16 +294,16 @@ Attendance Reports
 
 
     <!-- ========================================= -->
-    <!-- EXCEL EXPORT -->
+    <!-- EXPORT -->
     <!-- ========================================= -->
 
-    <div class="mt-4 mb-3">
+    <div class="mb-3">
 
         <a
             href="/export_excel?search={{ search or '' }}&from_date={{ from_date or '' }}&to_date={{ to_date or '' }}"
             class="btn btn-success"
         >
-            Export to Excel
+            Export Excel
         </a>
 
     </div>
@@ -185,7 +324,7 @@ Attendance Reports
                 </h4>
 
                 <span class="badge bg-primary">
-                    {{ attendance|length }} Record(s)
+                    {{ total_records }} Record(s)
                 </span>
 
             </div>
@@ -193,35 +332,27 @@ Attendance Reports
 
             <div class="table-responsive">
 
-                <table class="table table-bordered table-striped">
+                <table class="table table-bordered table-striped table-hover">
 
                     <thead class="table-dark">
 
                         <tr>
 
-                            <th>
-                                ID
-                            </th>
+                            <th>ID</th>
 
-                            <th>
-                                Student Name
-                            </th>
+                            <th>Student Name</th>
 
-                            <th>
-                                Register Number
-                            </th>
+                            <th>Register Number</th>
 
-                            <th>
-                                Date
-                            </th>
+                            <th>Date</th>
 
-                            <th>
-                                Time
-                            </th>
+                            <th>Time</th>
 
-                            <th>
-                                Status
-                            </th>
+                            <th>Period</th>
+
+                            <th>AI Status</th>
+
+                            <th>Final Status</th>
 
                         </tr>
 
@@ -230,58 +361,148 @@ Attendance Reports
 
                     <tbody>
 
-                        {% if attendance %}
+                    {% if attendance %}
 
-                            {% for row in attendance %}
+                        {% for row in attendance %}
 
-                            <tr>
+                        <tr>
 
-                                <td>
-                                    {{ row["id"] }}
-                                </td>
+                            <td>
+                                {{ row["id"] }}
+                            </td>
 
-                                <td>
-                                    {{ row["name"] or "Unknown Student" }}
-                                </td>
 
-                                <td>
+                            <td>
+
+                                <strong>
+                                    {{ row["name"] }}
+                                </strong>
+
+                            </td>
+
+
+                            <td>
+
+                                <strong>
                                     {{ row["register_no"] }}
-                                </td>
+                                </strong>
 
-                                <td>
-                                    {{ row["attendance_date"] }}
-                                </td>
+                            </td>
 
-                                <td>
-                                    {{ row["attendance_time"] }}
-                                </td>
 
-                                <td>
+                            <td>
+                                {{ row["attendance_date"] }}
+                            </td>
+
+
+                            <td>
+                                {{ row["attendance_time"] }}
+                            </td>
+
+
+                            <td>
+
+                                {% if row["break_no"] %}
+
+                                    Period {{ row["break_no"] }}
+
+                                {% else %}
+
+                                    Daily
+
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                {% if row["ai_status"] == "Present" %}
+
+                                    <span class="badge bg-info text-dark">
+                                        Present
+                                    </span>
+
+                                {% elif row["ai_status"] == "Not Recognized" %}
+
+                                    <span class="badge bg-warning text-dark">
+                                        Not Recognized
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="badge bg-secondary">
+                                        {{ row["ai_status"] }}
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+
+                            <td>
+
+                                {% set status = row["final_status"] or "Present" %}
+
+
+                                {% if status == "Present" %}
 
                                     <span class="badge bg-success">
                                         Present
                                     </span>
 
-                                </td>
 
-                            </tr>
+                                {% elif status == "Absent" %}
 
-                            {% endfor %}
+                                    <span class="badge bg-danger">
+                                        Absent
+                                    </span>
 
-                        {% else %}
 
-                            <tr>
+                                {% elif status == "Cleared" %}
 
-                                <td
-                                    colspan="6"
-                                    class="text-center py-4"
-                                >
-                                    No attendance records found.
-                                </td>
+                                    <span class="badge bg-secondary">
+                                        Cleared
+                                    </span>
 
-                            </tr>
 
-                        {% endif %}
+                                {% else %}
+
+                                    <span class="badge bg-warning text-dark">
+                                        {{ status }}
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+
+                    {% else %}
+
+                        <tr>
+
+                            <td
+                                colspan="8"
+                                class="text-center py-5"
+                            >
+
+                                <h5>
+                                    No attendance records found
+                                </h5>
+
+                                <p class="text-muted mb-0">
+                                    Take attendance first.
+                                </p>
+
+                            </td>
+
+                        </tr>
+
+                    {% endif %}
 
                     </tbody>
 
@@ -293,11 +514,27 @@ Attendance Reports
 
     </div>
 
+
+    <!-- ========================================= -->
+    <!-- BACK -->
+    <!-- ========================================= -->
+
+    <div class="mt-4">
+
+        <a
+            href="/dashboard"
+            class="btn btn-secondary"
+        >
+            Back to Dashboard
+        </a>
+
+    </div>
+
 </div>
 
 
 <!-- ========================================= -->
-<!-- PAGE CSS -->
+<!-- CSS -->
 <!-- ========================================= -->
 
 <style>
@@ -312,19 +549,12 @@ body {
     border-radius: 15px;
 }
 
+.summary-card {
+    min-height: 120px;
+}
+
 .card-body {
-    padding: 30px;
-}
-
-h1,
-h2,
-h3,
-h4 {
-    font-weight: bold;
-}
-
-.btn {
-    margin-right: 5px;
+    padding: 25px;
 }
 
 .table {
@@ -337,28 +567,23 @@ h4 {
     vertical-align: middle;
 }
 
-.table th:first-child,
-.table td:first-child {
-    text-align: center;
-}
-
 .badge {
+    padding: 8px 12px;
     font-size: 0.85rem;
-    padding: 8px 10px;
 }
 
-.alert {
-    border-radius: 10px;
+.btn {
+    margin-right: 5px;
 }
 
 @media (max-width: 768px) {
 
     .card-body {
-        padding: 20px;
+        padding: 18px;
     }
 
-    .btn {
-        margin-right: 0;
+    .table {
+        font-size: 13px;
     }
 
 }
@@ -375,20 +600,6 @@ h4 {
 
     body {
         background: white !important;
-    }
-
-    .container {
-        width: 100%;
-        margin: 0;
-        padding: 0;
-    }
-
-    h1 {
-        text-align: center;
-    }
-
-    .card {
-        box-shadow: none !important;
     }
 
 }

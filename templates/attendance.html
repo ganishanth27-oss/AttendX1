@@ -5,63 +5,374 @@
 {% block content %}
 
 <div class="d-flex justify-content-between align-items-center mb-4">
+
     <div>
         <h2>Attendance Records</h2>
-        <p class="text-muted mb-0">AI-assisted attendance with human final authority</p>
+
+        <p class="text-muted mb-0">
+            AI-assisted attendance with human final authority
+        </p>
     </div>
+
     <div>
-        <a href="/attendance_history" class="btn btn-outline-dark me-2">Audit History</a>
-        <a href="/reports" class="btn btn-warning me-2">Reports</a>
-        <a href="/export_excel" class="btn btn-success">Export Excel</a>
+
+        <a href="/attendance_history"
+           class="btn btn-outline-dark me-2">
+            Audit History
+        </a>
+
+        <a href="/reports"
+           class="btn btn-warning me-2">
+            Reports
+        </a>
+
+        <a href="/export_excel"
+           class="btn btn-success">
+            Export Excel
+        </a>
+
     </div>
+
 </div>
+
+
+<!-- FLASH MESSAGES -->
 
 {% with messages = get_flashed_messages(with_categories=true) %}
+
     {% if messages %}
+
         {% for category, message in messages %}
-            <div class="alert alert-{{ category }}">{{ message }}</div>
+
+            <div class="alert alert-{{ category }}">
+                {{ message }}
+            </div>
+
         {% endfor %}
+
     {% endif %}
+
 {% endwith %}
 
+
+
+<!-- ===================================================== -->
+<!-- FACE RECOGNITION CAMERA -->
+<!-- ===================================================== -->
+
 <div class="card shadow mb-4">
+
     <div class="card-body">
-        <h5 class="mb-3">Manual Attendance Correction</h5>
-        <form method="POST" action="/attendance/manual" class="row g-3 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label">Register Number</label>
-                <input type="text" name="register_no" class="form-control" required>
+
+        <h5 class="mb-3">
+            Face Recognition Attendance
+        </h5>
+
+        <div class="row">
+
+            <!-- ================= CAMERA ================= -->
+
+            <div class="col-md-8">
+
+                <div class="text-center">
+
+                    <video
+                        id="camera"
+                        autoplay
+                        playsinline
+                        muted
+                        style="
+                            width:100%;
+                            max-width:640px;
+                            height:auto;
+                            background:#000;
+                            border-radius:10px;
+                        ">
+                    </video>
+
+                    <!-- Hidden canvas used to capture frames -->
+
+                    <canvas
+                        id="captureCanvas"
+                        width="640"
+                        height="480"
+                        style="display:none;">
+                    </canvas>
+
+                </div>
+
             </div>
-            <div class="col-md-2">
-                <label class="form-label">Final Status</label>
-                <select name="final_status" class="form-select" required>
-                    <option value="Present">Present</option>
-                    <option value="Absent">Absent</option>
-                    <option value="Cleared">Cleared</option>
-                </select>
+
+
+            <!-- ================= CONTROLS ================= -->
+
+            <div class="col-md-4">
+
+                <div class="card bg-light">
+
+                    <div class="card-body">
+
+                        <h6>
+                            Camera Controls
+                        </h6>
+
+
+                        <!-- START -->
+
+                        <button
+                            type="button"
+                            id="startCameraBtn"
+                            class="btn btn-primary w-100 mb-2"
+                            onclick="startCamera()">
+
+                            Start Camera
+
+                        </button>
+
+
+                        <!-- STOP -->
+
+                        <button
+                            type="button"
+                            id="stopCameraBtn"
+                            class="btn btn-danger w-100 mb-3"
+                            onclick="stopCamera()"
+                            disabled>
+
+                            Stop Camera
+
+                        </button>
+
+
+                        <!-- CAMERA STATUS -->
+
+                        <div
+                            id="cameraStatus"
+                            class="alert alert-secondary">
+
+                            Camera not started.
+
+                        </div>
+
+
+                        <!-- RECOGNITION STATUS -->
+
+                        <div
+                            id="recognitionStatus"
+                            class="alert alert-secondary">
+
+                            Face recognition is not running.
+
+                        </div>
+
+
+                        <!-- RECOGNIZED STUDENT -->
+
+                        <div
+                            id="studentResult"
+                            class="alert alert-info"
+                            style="display:none;">
+
+                            <strong>Student:</strong>
+
+                            <div id="studentName">
+                                -
+                            </div>
+
+                            <div id="studentRegister">
+                                -
+                            </div>
+
+                            <div id="studentConfidence">
+                                -
+                            </div>
+
+                            <div id="studentConfirmation">
+                                -
+                            </div>
+
+                        </div>
+
+
+                        <div class="small text-muted">
+
+                            <strong>Important:</strong>
+
+                            <ul class="mt-2 mb-0">
+
+                                <li>
+                                    Click Start Camera.
+                                </li>
+
+                                <li>
+                                    Allow camera permission.
+                                </li>
+
+                                <li>
+                                    Keep only one face visible.
+                                </li>
+
+                                <li>
+                                    Keep your face clearly visible.
+                                </li>
+
+                                <li>
+                                    Recognition starts automatically.
+                                </li>
+
+                                <li>
+                                    Attendance requires
+                                    multiple confirmations.
+                                </li>
+
+                            </ul>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
             </div>
-            <div class="col-md-2">
-                <label class="form-label">Session</label>
-                <input type="text" name="session_id" class="form-control" placeholder="20260810-morning">
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Reason</label>
-                <input type="text" name="reason" class="form-control" placeholder="Student present but face not recognized" required>
-            </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-primary w-100">Save</button>
-            </div>
-        </form>
+
+        </div>
+
     </div>
+
 </div>
 
-<div class="card shadow">
+
+
+<!-- ===================================================== -->
+<!-- MANUAL ATTENDANCE CORRECTION -->
+<!-- ===================================================== -->
+
+<div class="card shadow mb-4">
+
     <div class="card-body">
+
+        <h5 class="mb-3">
+            Manual Attendance Correction
+        </h5>
+
+        <form
+            method="POST"
+            action="/attendance/manual"
+            class="row g-3 align-items-end">
+
+            <div class="col-md-3">
+
+                <label class="form-label">
+                    Register Number
+                </label>
+
+                <input
+                    type="text"
+                    name="register_no"
+                    class="form-control"
+                    required>
+
+            </div>
+
+
+            <div class="col-md-2">
+
+                <label class="form-label">
+                    Final Status
+                </label>
+
+                <select
+                    name="final_status"
+                    class="form-select"
+                    required>
+
+                    <option value="Present">
+                        Present
+                    </option>
+
+                    <option value="Absent">
+                        Absent
+                    </option>
+
+                    <option value="Cleared">
+                        Cleared
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <div class="col-md-2">
+
+                <label class="form-label">
+                    Session
+                </label>
+
+                <input
+                    type="text"
+                    name="session_id"
+                    class="form-control"
+                    placeholder="20260810-morning">
+
+            </div>
+
+
+            <div class="col-md-3">
+
+                <label class="form-label">
+                    Reason
+                </label>
+
+                <input
+                    type="text"
+                    name="reason"
+                    class="form-control"
+                    placeholder="Student present but face not recognized"
+                    required>
+
+            </div>
+
+
+            <div class="col-md-2">
+
+                <button
+                    type="submit"
+                    class="btn btn-primary w-100">
+
+                    Save
+
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+
+<!-- ===================================================== -->
+<!-- ATTENDANCE TABLE -->
+<!-- ===================================================== -->
+
+<div class="card shadow">
+
+    <div class="card-body">
+
         {% if attendance %}
+
         <div class="table-responsive">
-            <table class="table table-bordered table-striped table-hover align-middle">
+
+            <table
+                class="table table-bordered table-striped table-hover align-middle">
+
                 <thead class="table-dark">
+
                     <tr>
+
                         <th>#</th>
                         <th>Student</th>
                         <th>Register No</th>
@@ -73,73 +384,1012 @@
                         <th>Human Review</th>
                         <th>Final Status</th>
                         <th>Actions</th>
+
                     </tr>
+
                 </thead>
+
+
                 <tbody>
+
                     {% for row in attendance %}
+
                     <tr>
-                        <td>{{ loop.index }}</td>
+
                         <td>
+                            {{ loop.index }}
+                        </td>
+
+
+                        <td>
+
                             {% if row["name"] %}
-                                <strong>{{ row["name"] }}</strong>
+
+                                <strong>
+                                    {{ row["name"] }}
+                                </strong>
+
                             {% else %}
-                                <span class="text-danger">Student Not Found</span>
+
+                                <span class="text-danger">
+                                    Student Not Found
+                                </span>
+
                             {% endif %}
+
                         </td>
-                        <td><strong>{{ row["register_no"] }}</strong></td>
-                        <td>{{ row["department"] or "-" }} / {{ row["year"] or "-" }}</td>
-                        <td>{{ row["attendance_date"] }}<br><small class="text-muted">{{ row["attendance_time"] }}</small></td>
-                        <td>{{ row["session_id"] or "daily" }}</td>
-                        <td><span class="badge bg-info text-dark">{{ row["ai_status"] or "Present" }}</span></td>
-                        <td>{{ "%.2f"|format(row["ai_confidence"]) if row["ai_confidence"] is not none else "-" }}</td>
+
+
                         <td>
+
+                            <strong>
+                                {{ row["register_no"] }}
+                            </strong>
+
+                        </td>
+
+
+                        <td>
+
+                            {{ row["department"] or "-" }}
+                            /
+                            {{ row["year"] or "-" }}
+
+                        </td>
+
+
+                        <td>
+
+                            {{ row["attendance_date"] }}
+
+                            <br>
+
+                            <small class="text-muted">
+                                {{ row["attendance_time"] }}
+                            </small>
+
+                        </td>
+
+
+                        <td>
+
+                            {{ row["session_id"] or "daily" }}
+
+                        </td>
+
+
+                        <td>
+
+                            <span class="badge bg-info text-dark">
+
+                                {{ row["ai_status"] or "Present" }}
+
+                            </span>
+
+                        </td>
+
+
+                        <td>
+
+                            {% if row["ai_confidence"] is not none %}
+
+                                {{ "%.2f"|format(row["ai_confidence"]) }}
+
+                            {% else %}
+
+                                -
+
+                            {% endif %}
+
+                        </td>
+
+
+                        <td>
+
                             {% if row["review_status"] == "Needs Verification" %}
-                                <span class="badge bg-warning text-dark">Needs Verification</span>
+
+                                <span class="badge bg-warning text-dark">
+                                    Needs Verification
+                                </span>
+
                             {% elif row["review_status"] == "Human Verified" %}
-                                <span class="badge bg-primary">Human Verified</span>
+
+                                <span class="badge bg-primary">
+                                    Human Verified
+                                </span>
+
                             {% else %}
-                                <span class="badge bg-success">Auto Approved</span>
+
+                                <span class="badge bg-success">
+                                    Auto Approved
+                                </span>
+
                             {% endif %}
+
+
                             {% if row["reviewed_by"] %}
-                                <div><small class="text-muted">By {{ row["reviewed_by"] }}</small></div>
+
+                                <div>
+
+                                    <small class="text-muted">
+                                        By {{ row["reviewed_by"] }}
+                                    </small>
+
+                                </div>
+
                             {% endif %}
+
                         </td>
+
+
                         <td>
+
                             {% set status = row["final_status"] or "Present" %}
+
+
                             {% if status == "Present" %}
-                                <span class="badge bg-success">Present</span>
+
+                                <span class="badge bg-success">
+                                    Present
+                                </span>
+
                             {% elif status == "Absent" %}
-                                <span class="badge bg-danger">Absent</span>
+
+                                <span class="badge bg-danger">
+                                    Absent
+                                </span>
+
                             {% elif status == "Cleared" %}
-                                <span class="badge bg-secondary">Cleared</span>
+
+                                <span class="badge bg-secondary">
+                                    Cleared
+                                </span>
+
                             {% else %}
-                                <span class="badge bg-warning text-dark">{{ status }}</span>
+
+                                <span class="badge bg-warning text-dark">
+                                    {{ status }}
+                                </span>
+
                             {% endif %}
+
                         </td>
-                        <td style="min-width: 260px;">
-                            <form method="POST" action="/attendance/{{ row['id'] }}/review" class="d-flex gap-2 flex-wrap">
-                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="Correction reason" required>
-                                <button name="action" value="confirm_present" class="btn btn-sm btn-success" onclick="return confirm('Confirm this student as Present?')">Present</button>
-                                <button name="action" value="mark_absent" class="btn btn-sm btn-danger" onclick="return confirm('Mark this student Absent?')">Absent</button>
-                                <button name="action" value="clear" class="btn btn-sm btn-secondary" onclick="return confirm('Clear this attendance without deleting history?')">Clear</button>
+
+
+                        <td style="min-width:260px;">
+
+                            <form
+                                method="POST"
+                                action="/attendance/{{ row['id'] }}/review"
+                                class="d-flex gap-2 flex-wrap">
+
+                                <input
+                                    type="text"
+                                    name="reason"
+                                    class="form-control form-control-sm"
+                                    placeholder="Correction reason"
+                                    required>
+
+
+                                <button
+                                    name="action"
+                                    value="confirm_present"
+                                    class="btn btn-sm btn-success"
+                                    onclick="return confirm('Confirm this student as Present?')">
+
+                                    Present
+
+                                </button>
+
+
+                                <button
+                                    name="action"
+                                    value="mark_absent"
+                                    class="btn btn-sm btn-danger"
+                                    onclick="return confirm('Mark this student Absent?')">
+
+                                    Absent
+
+                                </button>
+
+
+                                <button
+                                    name="action"
+                                    value="clear"
+                                    class="btn btn-sm btn-secondary"
+                                    onclick="return confirm('Clear this attendance without deleting history?')">
+
+                                    Clear
+
+                                </button>
+
                             </form>
+
                         </td>
+
                     </tr>
+
                     {% endfor %}
+
                 </tbody>
+
             </table>
+
         </div>
+
         {% else %}
+
         <div class="alert alert-info text-center">
-            <h5>No attendance records found.</h5>
-            <p class="mb-0">Attendance will appear here after face recognition or manual entry.</p>
+
+            <h5>
+                No attendance records found.
+            </h5>
+
+            <p class="mb-0">
+                Attendance will appear here after face recognition or manual entry.
+            </p>
+
         </div>
+
         {% endif %}
+
     </div>
+
 </div>
 
+
+
+<!-- ===================================================== -->
+<!-- BACK TO DASHBOARD -->
+<!-- ===================================================== -->
+
 <div class="mt-4">
-    <a href="/dashboard" class="btn btn-secondary">Back to Dashboard</a>
+
+    <a
+        href="/dashboard"
+        class="btn btn-secondary">
+
+        Back to Dashboard
+
+    </a>
+
 </div>
+
+
+
+<!-- ===================================================== -->
+<!-- FACE RECOGNITION JAVASCRIPT -->
+<!-- ===================================================== -->
+
+<script>
+
+let cameraStream = null;
+
+let recognitionRunning = false;
+
+let recognitionTimer = null;
+
+let recognitionRequestRunning = false;
+
+
+/* ===================================================== */
+/* START CAMERA */
+/* ===================================================== */
+
+async function startCamera() {
+
+    const video =
+        document.getElementById("camera");
+
+    const cameraStatus =
+        document.getElementById("cameraStatus");
+
+    const recognitionStatus =
+        document.getElementById("recognitionStatus");
+
+    const startButton =
+        document.getElementById("startCameraBtn");
+
+    const stopButton =
+        document.getElementById("stopCameraBtn");
+
+
+    try {
+
+        cameraStatus.className =
+            "alert alert-info";
+
+        cameraStatus.innerText =
+            "Requesting camera permission...";
+
+
+        /* ============================================== */
+        /* CHECK CAMERA API */
+        /* ============================================== */
+
+        if (!navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia) {
+
+            throw new Error(
+                "Camera API is not supported by this browser."
+            );
+
+        }
+
+
+        /* ============================================== */
+        /* REQUEST CAMERA */
+        /* ============================================== */
+
+        cameraStream =
+            await navigator.mediaDevices.getUserMedia({
+
+                video: {
+
+                    width: {
+                        ideal: 640
+                    },
+
+                    height: {
+                        ideal: 480
+                    },
+
+                    facingMode: "user"
+
+                },
+
+                audio: false
+
+            });
+
+
+        /* ============================================== */
+        /* SHOW CAMERA */
+        /* ============================================== */
+
+        video.srcObject =
+            cameraStream;
+
+
+        await video.play();
+
+
+        /* ============================================== */
+        /* CAMERA STATUS */
+        /* ============================================== */
+
+        cameraStatus.className =
+            "alert alert-success";
+
+        cameraStatus.innerText =
+            "Camera started successfully.";
+
+
+        startButton.disabled =
+            true;
+
+        stopButton.disabled =
+            false;
+
+
+        /* ============================================== */
+        /* START RECOGNITION */
+        /* ============================================== */
+
+        recognitionStatus.className =
+            "alert alert-info";
+
+        recognitionStatus.innerText =
+            "Face recognition started. Looking for a face...";
+
+
+        recognitionRunning =
+            true;
+
+
+        startRecognitionLoop();
+
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Camera error:",
+            error
+        );
+
+
+        cameraStatus.className =
+            "alert alert-danger";
+
+
+        if (error.name === "NotAllowedError") {
+
+            cameraStatus.innerText =
+                "Camera permission denied. Allow camera access in browser settings.";
+
+        }
+
+        else if (error.name === "NotFoundError") {
+
+            cameraStatus.innerText =
+                "No camera found on this device.";
+
+        }
+
+        else if (error.name === "NotReadableError") {
+
+            cameraStatus.innerText =
+                "Camera is already being used by another application.";
+
+        }
+
+        else {
+
+            cameraStatus.innerText =
+                "Camera error: " + error.message;
+
+        }
+
+    }
+
+}
+
+
+
+/* ===================================================== */
+/* STOP CAMERA */
+/* ===================================================== */
+
+function stopCamera() {
+
+    const video =
+        document.getElementById("camera");
+
+    const cameraStatus =
+        document.getElementById("cameraStatus");
+
+    const recognitionStatus =
+        document.getElementById("recognitionStatus");
+
+    const startButton =
+        document.getElementById("startCameraBtn");
+
+    const stopButton =
+        document.getElementById("stopCameraBtn");
+
+
+    /* ============================================== */
+    /* STOP RECOGNITION */
+    /* ============================================== */
+
+    recognitionRunning =
+        false;
+
+
+    if (recognitionTimer) {
+
+        clearTimeout(
+            recognitionTimer
+        );
+
+        recognitionTimer =
+            null;
+
+    }
+
+
+    /* ============================================== */
+    /* STOP CAMERA */
+    /* ============================================== */
+
+    if (cameraStream) {
+
+        cameraStream
+            .getTracks()
+            .forEach(
+                track => track.stop()
+            );
+
+        cameraStream =
+            null;
+
+    }
+
+
+    video.srcObject =
+        null;
+
+
+    /* ============================================== */
+    /* UPDATE UI */
+    /* ============================================== */
+
+    cameraStatus.className =
+        "alert alert-secondary";
+
+    cameraStatus.innerText =
+        "Camera stopped.";
+
+
+    recognitionStatus.className =
+        "alert alert-secondary";
+
+    recognitionStatus.innerText =
+        "Face recognition stopped.";
+
+
+    startButton.disabled =
+        false;
+
+    stopButton.disabled =
+        true;
+
+}
+
+
+
+/* ===================================================== */
+/* RECOGNITION LOOP */
+/* ===================================================== */
+
+function startRecognitionLoop() {
+
+    if (!recognitionRunning) {
+        return;
+    }
+
+
+    captureAndRecognize();
+
+
+    recognitionTimer =
+        setTimeout(
+            startRecognitionLoop,
+            700
+        );
+
+}
+
+
+
+/* ===================================================== */
+/* CAPTURE FRAME */
+/* ===================================================== */
+
+async function captureAndRecognize() {
+
+    if (!recognitionRunning) {
+        return;
+    }
+
+
+    /* Prevent multiple requests at same time */
+
+    if (recognitionRequestRunning) {
+        return;
+    }
+
+
+    const video =
+        document.getElementById("camera");
+
+    const canvas =
+        document.getElementById("captureCanvas");
+
+
+    if (!video.videoWidth ||
+        !video.videoHeight) {
+
+        return;
+
+    }
+
+
+    recognitionRequestRunning =
+        true;
+
+
+    try {
+
+        const context =
+            canvas.getContext("2d");
+
+
+        /* ============================================== */
+        /* DRAW VIDEO INTO CANVAS */
+        /* ============================================== */
+
+        canvas.width =
+            video.videoWidth;
+
+        canvas.height =
+            video.videoHeight;
+
+
+        context.drawImage(
+            video,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+
+        /* ============================================== */
+        /* CONVERT TO JPEG */
+        /* ============================================== */
+
+        const blob =
+            await new Promise(
+                resolve =>
+                    canvas.toBlob(
+                        resolve,
+                        "image/jpeg",
+                        0.80
+                    )
+            );
+
+
+        if (!blob) {
+
+            throw new Error(
+                "Could not capture camera frame."
+            );
+
+        }
+
+
+        /* ============================================== */
+        /* CREATE FORM DATA */
+        /* ============================================== */
+
+        const formData =
+            new FormData();
+
+
+        formData.append(
+            "frame",
+            blob,
+            "camera.jpg"
+        );
+
+
+        /* ============================================== */
+        /* SEND TO FLASK */
+        /* ============================================== */
+
+        const response =
+            await fetch(
+                "/api/recognize",
+                {
+
+                    method: "POST",
+
+                    body: formData
+
+                }
+            );
+
+
+        /* ============================================== */
+        /* CHECK HTTP */
+        /* ============================================== */
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Server returned HTTP " +
+                response.status
+            );
+
+        }
+
+
+        const result =
+            await response.json();
+
+
+        console.log(
+            "Recognition result:",
+            result
+        );
+
+
+        /* ============================================== */
+        /* DISPLAY RESULT */
+        /* ============================================== */
+
+        displayRecognitionResult(
+            result
+        );
+
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Recognition error:",
+            error
+        );
+
+
+        const recognitionStatus =
+            document.getElementById(
+                "recognitionStatus"
+            );
+
+
+        recognitionStatus.className =
+            "alert alert-danger";
+
+
+        recognitionStatus.innerText =
+            "Recognition server error: " +
+            error.message;
+
+    }
+
+    finally {
+
+        recognitionRequestRunning =
+            false;
+
+    }
+
+}
+
+
+
+/* ===================================================== */
+/* DISPLAY RECOGNITION RESULT */
+/* ===================================================== */
+
+function displayRecognitionResult(result) {
+
+    const status =
+        document.getElementById(
+            "recognitionStatus"
+        );
+
+    const studentResult =
+        document.getElementById(
+            "studentResult"
+        );
+
+    const studentName =
+        document.getElementById(
+            "studentName"
+        );
+
+    const studentRegister =
+        document.getElementById(
+            "studentRegister"
+        );
+
+    const studentConfidence =
+        document.getElementById(
+            "studentConfidence"
+        );
+
+    const studentConfirmation =
+        document.getElementById(
+            "studentConfirmation"
+        );
+
+
+    /* ============================================== */
+    /* ERROR */
+    /* ============================================== */
+
+    if (!result.success) {
+
+        status.className =
+            "alert alert-danger";
+
+        status.innerText =
+            result.message ||
+            "Recognition error.";
+
+        return;
+
+    }
+
+
+    /* ============================================== */
+    /* NO FACE */
+    /* ============================================== */
+
+    if (result.status === "no_face") {
+
+        status.className =
+            "alert alert-secondary";
+
+        status.innerText =
+            "No face detected. Please look at the camera.";
+
+        studentResult.style.display =
+            "none";
+
+        return;
+
+    }
+
+
+    /* ============================================== */
+    /* MULTIPLE FACES */
+    /* ============================================== */
+
+    if (result.status === "multiple_faces") {
+
+        status.className =
+            "alert alert-warning";
+
+        status.innerText =
+            "Multiple faces detected. Only one student should be visible.";
+
+        studentResult.style.display =
+            "none";
+
+        return;
+
+    }
+
+
+    /* ============================================== */
+    /* UNKNOWN */
+    /* ============================================== */
+
+    if (result.status === "unknown") {
+
+        status.className =
+            "alert alert-warning";
+
+        status.innerText =
+            "Face detected but student not recognized.";
+
+        studentResult.style.display =
+            "block";
+
+        studentName.innerText =
+            "Unknown";
+
+        studentRegister.innerText =
+            "Model ID: " +
+            (result.model_id || "-");
+
+        studentConfidence.innerText =
+            "Distance: " +
+            (result.confidence || "-");
+
+        studentConfirmation.innerText =
+            "Not recognized.";
+
+        return;
+
+    }
+
+
+    /* ============================================== */
+    /* RECOGNIZED */
+    /* ============================================== */
+
+    if (result.status === "recognized") {
+
+        studentResult.style.display =
+            "block";
+
+
+        studentName.innerText =
+            "Name: " +
+            result.name;
+
+
+        studentRegister.innerText =
+            "Register No: " +
+            result.register_no;
+
+
+        studentConfidence.innerText =
+            "Distance: " +
+            result.confidence;
+
+
+        studentConfirmation.innerText =
+            "Confirmation: " +
+            result.confirmation_count +
+            "/" +
+            result.required_confirmations;
+
+
+        /* ========================================== */
+        /* ATTENDANCE MARKED */
+        /* ========================================== */
+
+        if (result.attendance_marked) {
+
+            status.className =
+                "alert alert-success";
+
+            status.innerText =
+                "✓ ATTENDANCE MARKED: " +
+                result.name +
+                " (" +
+                result.register_no +
+                ")";
+
+
+            studentResult.className =
+                "alert alert-success";
+
+
+            /* Reload after short delay */
+
+            setTimeout(
+                function() {
+
+                    window.location.reload();
+
+                },
+                1500
+            );
+
+        }
+
+        else {
+
+            status.className =
+                "alert alert-info";
+
+            status.innerText =
+                "Recognized: " +
+                result.name +
+                " — confirming face...";
+
+        }
+
+    }
+
+}
+
+
+
+/* ===================================================== */
+/* CLEANUP WHEN PAGE CLOSES */
+/* ===================================================== */
+
+window.addEventListener(
+    "beforeunload",
+    function() {
+
+        recognitionRunning =
+            false;
+
+
+        if (recognitionTimer) {
+
+            clearTimeout(
+                recognitionTimer
+            );
+
+        }
+
+
+        if (cameraStream) {
+
+            cameraStream
+                .getTracks()
+                .forEach(
+                    track => track.stop()
+                );
+
+        }
+
+    }
+);
+
+</script>
 
 {% endblock %}

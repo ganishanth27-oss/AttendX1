@@ -4,6 +4,7 @@ import os
 from datetime import datetime
 import sys
 import time
+import numpy as np
 
 from dotenv import load_dotenv
 
@@ -12,24 +13,6 @@ from dotenv import load_dotenv
 # =========================================================
 
 load_dotenv()
-
-# =========================================================
-# GET PERIOD NUMBER
-# =========================================================
-
-PERIOD_NO = 1
-
-if len(sys.argv) > 1:
-    try:
-        PERIOD_NO = int(sys.argv[1])
-    except ValueError:
-        PERIOD_NO = 1
-
-if PERIOD_NO < 1 or PERIOD_NO > 4:
-    PERIOD_NO = 1
-
-print()
-print("Attendance Period:", PERIOD_NO)
 
 # =========================================================
 # PROJECT PATH
@@ -97,17 +80,6 @@ CASCADE_FILE = os.path.join(
 # RECOGNITION SETTINGS
 # =========================================================
 
-# IMPORTANT:
-# LBPH uses distance.
-# LOWER = BETTER MATCH.
-#
-# Start with 40.
-# If wrong students are still recognized,
-# try 35 or 30.
-#
-# If correct students become Unknown too often,
-# try 45.
-
 HIGH_CONFIDENCE_DISTANCE = float(
     os.getenv(
         "FACE_RECOGNITION_HIGH_CONFIDENCE_DISTANCE",
@@ -126,6 +98,12 @@ REQUIRED_CONFIRMATIONS = 8
 # =========================================================
 
 ATTENDANCE_COOLDOWN_SECONDS = 5
+
+# =========================================================
+# DEFAULT PERIOD
+# =========================================================
+
+PERIOD_NO = 1
 
 # =========================================================
 # SESSION
@@ -150,369 +128,382 @@ last_recognized = None
 last_marked_time = {}
 
 # =========================================================
-# START MESSAGE
+# GLOBAL OBJECTS
 # =========================================================
 
-print()
-print("==============================================")
-print("       FACE RECOGNITION ATTENDANCE")
-print("==============================================")
-print()
+detector = None
 
-print("Date:", TODAY)
-
-print(
-    "Attendance Period:",
-    PERIOD_NO
-)
-
-print(
-    "Session ID:",
-    SESSION_ID
-)
-
-print(
-    "Recognition Threshold:",
-    HIGH_CONFIDENCE_DISTANCE
-)
-
-print(
-    "Required Confirmations:",
-    REQUIRED_CONFIRMATIONS
-)
-
-print()
-
-# =========================================================
-# CHECK TRAINER FILE
-# =========================================================
-
-if not os.path.exists(TRAINER_FILE):
-
-    print("==============================================")
-    print("ERROR: TRAINER FILE NOT FOUND")
-    print("==============================================")
-    print()
-
-    print("Expected:")
-    print(TRAINER_FILE)
-
-    print()
-    print("Run:")
-    print("python face\\train_faces.py")
-
-    sys.exit(1)
-
-# =========================================================
-# CHECK MAPPING FILE
-# =========================================================
-
-if not os.path.exists(MAPPING_FILE):
-
-    print("==============================================")
-    print("ERROR: MAPPING FILE NOT FOUND")
-    print("==============================================")
-    print()
-
-    print("Expected:")
-    print(MAPPING_FILE)
-
-    print()
-    print("Run:")
-    print("python face\\train_faces.py")
-
-    sys.exit(1)
-
-# =========================================================
-# CHECK CASCADE
-# =========================================================
-
-if not os.path.exists(CASCADE_FILE):
-
-    print("==============================================")
-    print("ERROR: HAAR CASCADE NOT FOUND")
-    print("==============================================")
-    print()
-
-    print(CASCADE_FILE)
-
-    sys.exit(1)
-
-# =========================================================
-# LOAD HAAR CASCADE
-# =========================================================
-
-detector = cv2.CascadeClassifier(
-    CASCADE_FILE
-)
-
-if detector.empty():
-
-    print(
-        "ERROR: Haar Cascade could not be loaded."
-    )
-
-    sys.exit(1)
-
-print(
-    "Haar Cascade loaded successfully."
-)
-
-# =========================================================
-# LOAD LBPH
-# =========================================================
-
-try:
-
-    recognizer = (
-        cv2.face.LBPHFaceRecognizer_create()
-    )
-
-except Exception as e:
-
-    print()
-    print(
-        "ERROR: LBPH recognizer failed."
-    )
-
-    print(e)
-
-    print()
-    print(
-        "Install:"
-    )
-
-    print(
-        "pip install opencv-contrib-python"
-    )
-
-    print()
-
-    sys.exit(1)
-
-# =========================================================
-# LOAD TRAINER
-# =========================================================
-
-try:
-
-    recognizer.read(
-        TRAINER_FILE
-    )
-
-except Exception as e:
-
-    print()
-    print(
-        "ERROR: Could not load trainer."
-    )
-
-    print(e)
-
-    print()
-
-    sys.exit(1)
-
-print(
-    "Trainer loaded successfully."
-)
-
-# =========================================================
-# LOAD STUDENT MAPPING
-# =========================================================
+recognizer = None
 
 student_mapping = {}
 
-try:
-
-    with open(
-        MAPPING_FILE,
-        "r",
-        encoding="utf-8"
-    ) as file:
-
-        for line in file:
-
-            line = line.strip()
-
-            if not line:
-                continue
-
-            # ---------------------------------------------
-            # Supported formats
-            # ---------------------------------------------
-
-            if "->" in line:
-
-                parts = line.split(
-                    "->",
-                    1
-                )
-
-            elif "=" in line:
-
-                parts = line.split(
-                    "=",
-                    1
-                )
-
-            else:
-
-                continue
-
-            if len(parts) != 2:
-                continue
-
-            try:
-
-                model_id = int(
-                    parts[0].strip()
-                )
-
-            except ValueError:
-
-                continue
-
-            register_no = (
-                parts[1].strip()
-            )
-
-            if register_no:
-
-                student_mapping[
-                    model_id
-                ] = register_no
-
-except Exception as e:
-
-    print()
-    print(
-        "ERROR: Could not read mapping."
-    )
-
-    print(e)
-
-    sys.exit(1)
-
-# =========================================================
-# CHECK MAPPING
-# =========================================================
-
-if len(student_mapping) == 0:
-
-    print(
-        "ERROR: No student mapping found."
-    )
-
-    sys.exit(1)
-
-# =========================================================
-# DISPLAY MAPPING
-# =========================================================
-
-print()
-print("==============================================")
-print("LOADED STUDENT MAPPING")
-print("==============================================")
-
-for model_id in sorted(
-    student_mapping
-):
-
-    print(
-        "Model ID:",
-        model_id,
-        "->",
-        student_mapping[model_id]
-    )
-
-print()
-
-# =========================================================
-# DATABASE CONNECTION
-# =========================================================
-
-try:
-
-    conn = sqlite3.connect(
-        DATABASE
-    )
-
-    conn.row_factory = sqlite3.Row
-
-except Exception as e:
-
-    print(
-        "ERROR: Database connection failed."
-    )
-
-    print(e)
-
-    sys.exit(1)
-
-# =========================================================
-# LOAD STUDENTS
-# =========================================================
-
-try:
-
-    students = conn.execute(
-        """
-        SELECT
-            register_no,
-            name
-        FROM students
-        """
-    ).fetchall()
-
-except Exception as e:
-
-    print(
-        "ERROR: Could not load students."
-    )
-
-    print(e)
-
-    conn.close()
-
-    sys.exit(1)
-
-# =========================================================
-# CREATE STUDENT NAME DICTIONARY
-# =========================================================
-
 student_names = {}
 
-for student in students:
+initialized = False
 
-    register_no = str(
-        student["register_no"]
-    )
-
-    student_names[
-        register_no
-    ] = student["name"]
-
-print(
-    "Registered students:",
-    len(student_names)
-)
-
-print()
 
 # =========================================================
-# IMPORTANT FUNCTION:
-# CHECK WHETHER REGISTER NUMBER IS VALID
+# INITIALIZE FACE RECOGNITION
+# =========================================================
+
+def initialize_face_recognition(period_no=1):
+
+    global PERIOD_NO
+    global TODAY
+    global SESSION_ID
+    global detector
+    global recognizer
+    global student_mapping
+    global student_names
+    global initialized
+
+    PERIOD_NO = period_no
+
+    if PERIOD_NO < 1 or PERIOD_NO > 4:
+        PERIOD_NO = 1
+
+    TODAY = datetime.now().strftime(
+        "%Y-%m-%d"
+    )
+
+    SESSION_ID = (
+        f"{TODAY}-PERIOD-{PERIOD_NO}"
+    )
+
+    print()
+    print("==============================================")
+    print("       FACE RECOGNITION ATTENDANCE")
+    print("==============================================")
+    print()
+
+    print("Date:", TODAY)
+
+    print(
+        "Attendance Period:",
+        PERIOD_NO
+    )
+
+    print(
+        "Session ID:",
+        SESSION_ID
+    )
+
+    print(
+        "Recognition Threshold:",
+        HIGH_CONFIDENCE_DISTANCE
+    )
+
+    print(
+        "Required Confirmations:",
+        REQUIRED_CONFIRMATIONS
+    )
+
+    print()
+
+    # =====================================================
+    # CHECK TRAINER
+    # =====================================================
+
+    if not os.path.exists(TRAINER_FILE):
+
+        print("==============================================")
+        print("ERROR: TRAINER FILE NOT FOUND")
+        print("==============================================")
+        print()
+
+        print("Expected:")
+        print(TRAINER_FILE)
+
+        print()
+
+        return False
+
+    # =====================================================
+    # CHECK MAPPING
+    # =====================================================
+
+    if not os.path.exists(MAPPING_FILE):
+
+        print("==============================================")
+        print("ERROR: MAPPING FILE NOT FOUND")
+        print("==============================================")
+        print()
+
+        print("Expected:")
+        print(MAPPING_FILE)
+
+        print()
+
+        return False
+
+    # =====================================================
+    # CHECK CASCADE
+    # =====================================================
+
+    if not os.path.exists(CASCADE_FILE):
+
+        print("==============================================")
+        print("ERROR: HAAR CASCADE NOT FOUND")
+        print("==============================================")
+        print()
+
+        print(CASCADE_FILE)
+
+        return False
+
+    # =====================================================
+    # LOAD HAAR CASCADE
+    # =====================================================
+
+    detector = cv2.CascadeClassifier(
+        CASCADE_FILE
+    )
+
+    if detector.empty():
+
+        print(
+            "ERROR: Haar Cascade could not be loaded."
+        )
+
+        return False
+
+    print(
+        "Haar Cascade loaded successfully."
+    )
+
+    # =====================================================
+    # LOAD LBPH
+    # =====================================================
+
+    try:
+
+        recognizer = (
+            cv2.face.LBPHFaceRecognizer_create()
+        )
+
+    except Exception as e:
+
+        print()
+        print(
+            "ERROR: LBPH recognizer failed."
+        )
+
+        print(e)
+
+        print()
+
+        print(
+            "Install:"
+        )
+
+        print(
+            "pip install opencv-contrib-python"
+        )
+
+        print()
+
+        return False
+
+    # =====================================================
+    # LOAD TRAINER
+    # =====================================================
+
+    try:
+
+        recognizer.read(
+            TRAINER_FILE
+        )
+
+    except Exception as e:
+
+        print()
+        print(
+            "ERROR: Could not load trainer."
+        )
+
+        print(e)
+
+        print()
+
+        return False
+
+    print(
+        "Trainer loaded successfully."
+    )
+
+    # =====================================================
+    # LOAD STUDENT MAPPING
+    # =====================================================
+
+    student_mapping = {}
+
+    try:
+
+        with open(
+            MAPPING_FILE,
+            "r",
+            encoding="utf-8"
+        ) as file:
+
+            for line in file:
+
+                line = line.strip()
+
+                if not line:
+                    continue
+
+                if "->" in line:
+
+                    parts = line.split(
+                        "->",
+                        1
+                    )
+
+                elif "=" in line:
+
+                    parts = line.split(
+                        "=",
+                        1
+                    )
+
+                else:
+
+                    continue
+
+                if len(parts) != 2:
+                    continue
+
+                try:
+
+                    model_id = int(
+                        parts[0].strip()
+                    )
+
+                except ValueError:
+
+                    continue
+
+                register_no = (
+                    parts[1].strip()
+                )
+
+                if register_no:
+
+                    student_mapping[
+                        model_id
+                    ] = register_no
+
+    except Exception as e:
+
+        print()
+        print(
+            "ERROR: Could not read mapping."
+        )
+
+        print(e)
+
+        return False
+
+    # =====================================================
+    # CHECK MAPPING
+    # =====================================================
+
+    if len(student_mapping) == 0:
+
+        print(
+            "ERROR: No student mapping found."
+        )
+
+        return False
+
+    # =====================================================
+    # DISPLAY MAPPING
+    # =====================================================
+
+    print()
+    print("==============================================")
+    print("LOADED STUDENT MAPPING")
+    print("==============================================")
+
+    for model_id in sorted(
+        student_mapping
+    ):
+
+        print(
+            "Model ID:",
+            model_id,
+            "->",
+            student_mapping[model_id]
+        )
+
+    print()
+
+    # =====================================================
+    # LOAD STUDENTS FROM DATABASE
+    # =====================================================
+
+    try:
+
+        conn = sqlite3.connect(
+            DATABASE
+        )
+
+        conn.row_factory = sqlite3.Row
+
+        students = conn.execute(
+            """
+            SELECT
+                register_no,
+                name
+            FROM students
+            """
+        ).fetchall()
+
+        conn.close()
+
+    except Exception as e:
+
+        print(
+            "ERROR: Could not load students."
+        )
+
+        print(e)
+
+        return False
+
+    # =====================================================
+    # CREATE STUDENT NAME DICTIONARY
+    # =====================================================
+
+    student_names = {}
+
+    for student in students:
+
+        register_no = str(
+            student["register_no"]
+        )
+
+        student_names[
+            register_no
+        ] = student["name"]
+
+    print(
+        "Registered students:",
+        len(student_names)
+    )
+
+    print()
+
+    initialized = True
+
+    return True
+
+
+# =========================================================
+# VALID STUDENT CHECK
 # =========================================================
 
 def is_valid_student(register_no):
-
-    """
-    A face is considered a valid student only when:
-
-    1. Register number exists in database.
-    2. Register number exists in training mapping.
-    """
 
     if not register_no:
         return False
@@ -522,8 +513,9 @@ def is_valid_student(register_no):
 
     return True
 
+
 # =========================================================
-# ATTENDANCE FUNCTION
+# MARK ATTENDANCE
 # =========================================================
 
 def mark_attendance(
@@ -544,7 +536,7 @@ def mark_attendance(
     )
 
     # =====================================================
-    # VALID STUDENT CHECK
+    # VALID STUDENT
     # =====================================================
 
     if not is_valid_student(
@@ -597,11 +589,29 @@ def mark_attendance(
             return False
 
     # =====================================================
+    # DATABASE CONNECTION
+    # =====================================================
+
+    try:
+
+        conn = sqlite3.connect(
+            DATABASE
+        )
+
+        conn.row_factory = sqlite3.Row
+
+    except Exception as e:
+
+        print(
+            "ERROR: Database connection failed."
+        )
+
+        print(e)
+
+        return False
+
+    # =====================================================
     # DUPLICATE CHECK
-    #
-    # SAME STUDENT
-    # SAME DATE
-    # SAME PERIOD
     # =====================================================
 
     try:
@@ -629,6 +639,8 @@ def mark_attendance(
 
         print(e)
 
+        conn.close()
+
         return False
 
     # =====================================================
@@ -638,12 +650,15 @@ def mark_attendance(
     if existing:
 
         print()
+
         print(
             "Already marked for Period",
             PERIOD_NO,
             ":",
             register_no
         )
+
+        conn.close()
 
         return False
 
@@ -706,6 +721,8 @@ def mark_attendance(
         )
 
         print(e)
+
+        conn.close()
 
         return False
 
@@ -770,98 +787,56 @@ def mark_attendance(
             print(e)
 
     # =====================================================
-    # SAVE MARKED TIME
+    # SAVE TIME
     # =====================================================
 
     last_marked_time[
         register_no
     ] = time.time()
 
-    return True
-
-# =========================================================
-# OPEN CAMERA
-# =========================================================
-
-print()
-
-print(
-    "Starting camera for PERIOD",
-    PERIOD_NO
-)
-
-print()
-
-camera = cv2.VideoCapture(0)
-
-# =========================================================
-# CAMERA CHECK
-# =========================================================
-
-if not camera.isOpened():
-
-    print()
-
-    print(
-        "ERROR: Camera could not be opened."
-    )
-
     conn.close()
 
-    sys.exit(1)
+    return True
 
-print(
-    "Camera started successfully."
-)
-
-print()
-
-print(
-    "PERIOD",
-    PERIOD_NO,
-    "ATTENDANCE RUNNING"
-)
-
-print()
-
-print(
-    "Only ONE face should be visible."
-)
-
-print(
-    "Press Q to stop."
-)
-
-print()
 
 # =========================================================
-# CAMERA LOOP
+# RECOGNIZE ONE FRAME
 # =========================================================
 
-while True:
+def recognize_frame(frame):
+
+    global recognition_counts
+    global last_recognized
 
     # =====================================================
-    # READ FRAME
+    # INITIALIZATION CHECK
     # =====================================================
 
-    ret, frame = camera.read()
+    if not initialized:
 
-    if not ret:
-
-        print(
-            "ERROR: Could not read camera."
+        success = initialize_face_recognition(
+            PERIOD_NO
         )
 
-        break
+        if not success:
+
+            return {
+                "success": False,
+                "status": "error",
+                "message": "Face recognition could not be initialized."
+            }
 
     # =====================================================
-    # FLIP CAMERA
+    # CHECK FRAME
     # =====================================================
 
-    frame = cv2.flip(
-        frame,
-        1
-    )
+    if frame is None:
+
+        return {
+            "success": False,
+            "status": "error",
+            "message": "No camera frame received."
+        }
 
     # =====================================================
     # GRAYSCALE
@@ -893,569 +868,695 @@ while True:
 
         last_recognized = None
 
-        cv2.putText(
-            frame,
-            "NO FACE",
-            (10, 150),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (0, 0, 255),
-            2
-        )
+        return {
+            "success": True,
+            "status": "no_face",
+            "message": "No face detected.",
+            "face_count": 0
+        }
 
     # =====================================================
     # MULTIPLE FACES
     # =====================================================
 
-    elif len(faces) > 1:
-
-        # VERY IMPORTANT:
-        #
-        # Never recognize any face when more than
-        # one person is in front of the camera.
+    if len(faces) > 1:
 
         recognition_counts = {}
 
         last_recognized = None
 
-        cv2.putText(
-            frame,
-            "MULTIPLE FACES - NO ATTENDANCE",
-            (10, 150),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.65,
-            (0, 0, 255),
-            2
-        )
-
-        for (
-            x,
-            y,
-            w,
-            h
-        ) in faces:
-
-            cv2.rectangle(
-                frame,
-                (x, y),
-                (
-                    x + w,
-                    y + h
-                ),
-                (0, 0, 255),
-                2
-            )
-
-            cv2.putText(
-                frame,
-                "NO ATTENDANCE",
-                (
-                    x,
-                    y - 10
-                ),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.55,
-                (0, 0, 255),
-                2
-            )
+        return {
+            "success": True,
+            "status": "multiple_faces",
+            "message": "Multiple faces detected. Attendance not marked.",
+            "face_count": len(faces)
+        }
 
     # =====================================================
     # EXACTLY ONE FACE
     # =====================================================
 
-    else:
+    x, y, w, h = faces[0]
 
-        x, y, w, h = faces[0]
+    face_image = gray[
+        y:y + h,
+        x:x + w
+    ]
 
-        face_image = gray[
-            y:y + h,
-            x:x + w
-        ]
+    # =====================================================
+    # PREDICT
+    # =====================================================
 
-        # =================================================
-        # PREDICT FACE
-        # =================================================
+    try:
 
-        try:
-
-            model_id, confidence = (
-                recognizer.predict(
-                    face_image
-                )
+        model_id, confidence = (
+            recognizer.predict(
+                face_image
             )
+        )
 
-        except Exception as e:
+    except Exception as e:
 
-            print(
-                "Prediction error:",
-                e
-            )
+        print(
+            "Prediction error:",
+            e
+        )
 
-            continue
+        return {
+            "success": False,
+            "status": "error",
+            "message": str(e)
+        }
 
-        # =================================================
-        # DEFAULT
-        # =================================================
+    # =====================================================
+    # DEFAULT
+    # =====================================================
 
-        display_text = "Unknown"
+    display_text = "Unknown"
 
-        confirmation_text = (
-            "Not recognized"
+    recognized_student = False
+
+    register_no = None
+
+    name = "Unknown"
+
+    # =====================================================
+    # MODEL ID CHECK
+    # =====================================================
+
+    if model_id in student_mapping:
+
+        possible_register_no = (
+            student_mapping[
+                model_id
+            ]
         )
 
         # =================================================
-        # RECOGNITION VALIDATION
+        # DATABASE STUDENT CHECK
         # =================================================
 
-        recognized_student = False
-
-        register_no = None
-
-        name = "Unknown"
-
-        # =================================================
-        # CHECK MODEL ID
-        # =================================================
-
-        if model_id in student_mapping:
-
-            possible_register_no = (
-                student_mapping[
-                    model_id
-                ]
-            )
+        if is_valid_student(
+            possible_register_no
+        ):
 
             # =============================================
-            # CHECK REGISTER NUMBER EXISTS IN DATABASE
+            # DISTANCE CHECK
             # =============================================
 
-            if is_valid_student(
-                possible_register_no
+            if (
+                confidence
+                <=
+                HIGH_CONFIDENCE_DISTANCE
             ):
 
-                # =========================================
-                # CHECK DISTANCE
-                # =========================================
+                recognized_student = True
 
-                if (
-                    confidence
-                    <=
-                    HIGH_CONFIDENCE_DISTANCE
-                ):
+                register_no = (
+                    possible_register_no
+                )
 
-                    recognized_student = True
+                name = student_names.get(
+                    register_no,
+                    "Unknown"
+                )
 
-                    register_no = (
-                        possible_register_no
-                    )
+    # =====================================================
+    # UNKNOWN
+    # =====================================================
 
-                    name = student_names.get(
-                        register_no,
-                        "Unknown"
-                    )
+    if not recognized_student:
 
-        # =================================================
-        # UNKNOWN STUDENT
-        # =================================================
+        recognition_counts = {}
 
-        if not recognized_student:
+        last_recognized = None
 
-            display_text = "Unknown"
-
-            confirmation_text = (
-                "Not recognized"
+        print(
+            "UNKNOWN FACE",
+            "| Model ID:",
+            model_id,
+            "| Score:",
+            round(
+                confidence,
+                2
             )
+        )
+
+        return {
+            "success": True,
+            "status": "unknown",
+            "message": "Face not recognized.",
+            "model_id": int(model_id),
+            "confidence": round(
+                float(confidence),
+                2
+            ),
+            "face_count": 1
+        }
+
+    # =====================================================
+    # VALID STUDENT
+    # =====================================================
+
+    display_text = (
+        name
+        + " - "
+        + register_no
+    )
+
+    # =====================================================
+    # SAME STUDENT
+    # =====================================================
+
+    if (
+        last_recognized
+        ==
+        register_no
+    ):
+
+        recognition_counts[
+            register_no
+        ] = (
+            recognition_counts.get(
+                register_no,
+                0
+            )
+            + 1
+        )
+
+    # =====================================================
+    # DIFFERENT STUDENT
+    # =====================================================
+
+    else:
+
+        last_recognized = (
+            register_no
+        )
+
+        recognition_counts = {
+            register_no: 1
+        }
+
+    # =====================================================
+    # CONFIRMATION COUNT
+    # =====================================================
+
+    confirmation_count = (
+        recognition_counts.get(
+            register_no,
+            0
+        )
+    )
+
+    confirmation_count = min(
+        confirmation_count,
+        REQUIRED_CONFIRMATIONS
+    )
+
+    # =====================================================
+    # PRINT
+    # =====================================================
+
+    print(
+        "Recognizing:",
+        register_no,
+        "|",
+        name,
+        "| Score:",
+        round(
+            confidence,
+            2
+        ),
+        "| Confirmation:",
+        confirmation_count,
+        "/",
+        REQUIRED_CONFIRMATIONS
+    )
+
+    # =====================================================
+    # ATTENDANCE MARKING
+    # =====================================================
+
+    marked = False
+
+    if (
+        confirmation_count
+        >=
+        REQUIRED_CONFIRMATIONS
+    ):
+
+        marked = mark_attendance(
+            register_no,
+            confidence
+        )
+
+        if marked:
+
+            print()
+            print(
+                "=============================================="
+            )
+
+            print(
+                "ATTENDANCE MARKED"
+            )
+
+            print(
+                "Name:",
+                name
+            )
+
+            print(
+                "Register Number:",
+                register_no
+            )
+
+            print(
+                "Period:",
+                PERIOD_NO
+            )
+
+            print(
+                "Session:",
+                SESSION_ID
+            )
+
+            print(
+                "Score:",
+                round(
+                    confidence,
+                    2
+                )
+            )
+
+            print(
+                "Status: Present"
+            )
+
+            print(
+                "=============================================="
+            )
+
+            print()
+
+            # Reset confirmation after attendance
 
             recognition_counts = {}
 
             last_recognized = None
 
-            print(
-                "UNKNOWN FACE"
-                "| Model ID:",
-                model_id,
-                "| Score:",
-                round(
-                    confidence,
-                    2
-                )
-            )
+    # =====================================================
+    # RETURN RESULT
+    # =====================================================
 
-        # =================================================
-        # VALID STUDENT
-        # =================================================
+    return {
+        "success": True,
+        "status": "recognized",
+        "message": "Face recognized.",
+        "name": name,
+        "register_no": register_no,
+        "model_id": int(model_id),
+        "confidence": round(
+            float(confidence),
+            2
+        ),
+        "confirmation_count": confirmation_count,
+        "required_confirmations": REQUIRED_CONFIRMATIONS,
+        "attendance_marked": marked,
+        "face_count": 1,
+        "display_text": display_text
+    }
 
-        else:
 
-            display_text = (
-                name
-                + " - "
-                + register_no
-            )
+# =========================================================
+# LOCAL CAMERA TEST
+# =========================================================
 
-            # =============================================
-            # SAME STUDENT CONTINUOUSLY SEEN
-            # =============================================
+def run_local_camera():
 
-            if (
-                last_recognized
-                ==
-                register_no
-            ):
+    global PERIOD_NO
 
-                recognition_counts[
-                    register_no
-                ] = (
-                    recognition_counts.get(
-                        register_no,
-                        0
-                    )
-                    + 1
-                )
+    print()
+    print(
+        "Starting LOCAL camera..."
+    )
 
-            # =============================================
-            # DIFFERENT STUDENT
-            # =============================================
+    print(
+        "This mode is only for testing on your own computer."
+    )
 
-            else:
+    print()
 
-                last_recognized = (
-                    register_no
-                )
+    camera = cv2.VideoCapture(0)
 
-                recognition_counts = {
-                    register_no: 1
-                }
+    if not camera.isOpened():
 
-            # =============================================
-            # GET CONFIRMATION COUNT
-            # =============================================
+        print()
+        print(
+            "ERROR: Camera could not be opened."
+        )
 
-            confirmation_count = (
-                recognition_counts.get(
-                    register_no,
-                    0
-                )
-            )
+        return
 
-            confirmation_text = (
-                "Confirmations: "
-                + str(
-                    min(
-                        confirmation_count,
-                        REQUIRED_CONFIRMATIONS
-                    )
-                )
-                + "/"
-                + str(
-                    REQUIRED_CONFIRMATIONS
-                )
-            )
+    print(
+        "Camera started successfully."
+    )
 
-            # =============================================
-            # CONSOLE
-            # =============================================
+    print()
+
+    print(
+        "LOCAL FACE RECOGNITION RUNNING"
+    )
+
+    print(
+        "Only ONE face should be visible."
+    )
+
+    print(
+        "Press Q to stop."
+    )
+
+    print()
+
+    while True:
+
+        ret, frame = camera.read()
+
+        if not ret:
 
             print(
-                "Recognizing:",
-                register_no,
-                "|",
-                name,
-                "| Score:",
-                round(
-                    confidence,
-                    2
-                ),
-                "| Confirmation:",
-                confirmation_count,
-                "/",
-                REQUIRED_CONFIRMATIONS
+                "ERROR: Could not read camera."
             )
 
-            # =============================================
-            # MARK ATTENDANCE
-            # =============================================
+            break
 
-            if (
-                confirmation_count
-                >=
-                REQUIRED_CONFIRMATIONS
-            ):
+        # Flip camera
 
-                marked = mark_attendance(
-                    register_no,
-                    confidence
+        frame = cv2.flip(
+            frame,
+            1
+        )
+
+        # =================================================
+        # RUN RECOGNITION
+        # =================================================
+
+        result = recognize_frame(
+            frame
+        )
+
+        # =================================================
+        # DRAW RESULT
+        # =================================================
+
+        status = result.get(
+            "status",
+            "unknown"
+        )
+
+        if status == "recognized":
+
+            text = (
+                result.get(
+                    "name",
+                    "Unknown"
                 )
+                + " | "
+                +
+                result.get(
+                    "register_no",
+                    ""
+                )
+            )
 
-                if marked:
+            confidence = result.get(
+                "confidence",
+                0
+            )
 
-                    print()
-                    print(
-                        "=============================================="
-                    )
+            confirmations = result.get(
+                "confirmation_count",
+                0
+            )
 
-                    print(
-                        "ATTENDANCE MARKED"
-                    )
-
-                    print(
-                        "Name:",
-                        name
-                    )
-
-                    print(
-                        "Register Number:",
-                        register_no
-                    )
-
-                    print(
-                        "Period:",
-                        PERIOD_NO
-                    )
-
-                    print(
-                        "Session:",
-                        SESSION_ID
-                    )
-
-                    print(
-                        "Score:",
-                        round(
-                            confidence,
-                            2
-                        )
-                    )
-
-                    print(
-                        "Status: Present"
-                    )
-
-                    print(
-                        "=============================================="
-                    )
-
-                    print()
-
-                    # Reset after attendance
-
-                    recognition_counts = {}
-
-                    last_recognized = None
-
-        # =================================================
-        # FACE RECTANGLE
-        # =================================================
-
-        if recognized_student:
-
-            rectangle_color = (
+            color = (
                 0,
                 255,
                 0
             )
 
-        else:
-
-            rectangle_color = (
-                0,
-                0,
-                255
+            cv2.putText(
+                frame,
+                text,
+                (10, 150),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.65,
+                color,
+                2
             )
 
-        cv2.rectangle(
-            frame,
-            (x, y),
-            (
-                x + w,
-                y + h
-            ),
-            rectangle_color,
-            2
-        )
+            cv2.putText(
+                frame,
+                "Score: "
+                + str(confidence),
+                (10, 180),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                color,
+                2
+            )
 
-        # =================================================
-        # STUDENT NAME / UNKNOWN
-        # =================================================
+            cv2.putText(
+                frame,
+                "Confirmations: "
+                + str(confirmations)
+                + "/"
+                + str(REQUIRED_CONFIRMATIONS),
+                (10, 210),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 255),
+                2
+            )
 
-        cv2.putText(
-            frame,
-            display_text,
-            (
-                x,
-                max(
-                    y - 35,
-                    25
-                )
-            ),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.65,
-            rectangle_color,
-            2
-        )
+            if result.get(
+                "attendance_marked",
+                False
+            ):
 
-        # =================================================
-        # SCORE
-        # =================================================
-
-        cv2.putText(
-            frame,
-            "Score: "
-            + str(
-                round(
-                    confidence,
+                cv2.putText(
+                    frame,
+                    "ATTENDANCE MARKED",
+                    (10, 245),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0),
                     2
                 )
-            ),
-            (
-                x,
-                y + h + 25
-            ),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.6,
-            (255, 255, 0),
-            2
-        )
+
+        elif status == "no_face":
+
+            cv2.putText(
+                frame,
+                "NO FACE",
+                (10, 150),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (0, 0, 255),
+                2
+            )
+
+        elif status == "multiple_faces":
+
+            cv2.putText(
+                frame,
+                "MULTIPLE FACES - NO ATTENDANCE",
+                (10, 150),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 0, 255),
+                2
+            )
+
+        elif status == "unknown":
+
+            cv2.putText(
+                frame,
+                "UNKNOWN",
+                (10, 150),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (0, 0, 255),
+                2
+            )
 
         # =================================================
-        # CONFIRMATION
+        # INFORMATION
         # =================================================
 
         cv2.putText(
             frame,
-            confirmation_text,
-            (
-                x,
-                y + h + 50
-            ),
+            "FACE ATTENDANCE",
+            (10, 30),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.55,
-            (0, 255, 255),
+            0.8,
+            (255, 255, 255),
             2
         )
 
-    # =====================================================
-    # CAMERA INFORMATION
-    # =====================================================
-
-    cv2.putText(
-        frame,
-        "FACE ATTENDANCE",
-        (10, 30),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.8,
-        (255, 255, 255),
-        2
-    )
-
-    cv2.putText(
-        frame,
-        "PERIOD: "
-        + str(PERIOD_NO),
-        (10, 60),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.6,
-        (255, 255, 255),
-        2
-    )
-
-    cv2.putText(
-        frame,
-        "Session: "
-        + SESSION_ID,
-        (10, 85),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.5,
-        (255, 255, 255),
-        2
-    )
-
-    cv2.putText(
-        frame,
-        "Max Score: "
-        + str(
-            HIGH_CONFIDENCE_DISTANCE
-        ),
-        (10, 110),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.5,
-        (255, 255, 255),
-        2
-    )
-
-    cv2.putText(
-        frame,
-        "ONE FACE ONLY | Q = STOP",
-        (10, 135),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.5,
-        (255, 255, 255),
-        2
-    )
-
-    # =====================================================
-    # SHOW CAMERA
-    # =====================================================
-
-    cv2.imshow(
-        "Face Recognition Attendance",
-        frame
-    )
-
-    # =====================================================
-    # KEY
-    # =====================================================
-
-    key = cv2.waitKey(1) & 0xFF
-
-    if key == ord("q"):
-
-        print()
-
-        print(
-            "Stopping Period",
-            PERIOD_NO,
-            "camera..."
+        cv2.putText(
+            frame,
+            "PERIOD: "
+            + str(PERIOD_NO),
+            (10, 60),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            (255, 255, 255),
+            2
         )
 
-        break
+        cv2.putText(
+            frame,
+            "Session: "
+            + SESSION_ID,
+            (10, 85),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.5,
+            (255, 255, 255),
+            2
+        )
+
+        cv2.putText(
+            frame,
+            "Max Score: "
+            + str(
+                HIGH_CONFIDENCE_DISTANCE
+            ),
+            (10, 110),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.5,
+            (255, 255, 255),
+            2
+        )
+
+        cv2.putText(
+            frame,
+            "Q = STOP",
+            (10, 135),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.5,
+            (255, 255, 255),
+            2
+        )
+
+        # =================================================
+        # SHOW
+        # =================================================
+
+        cv2.imshow(
+            "Face Recognition Attendance",
+            frame
+        )
+
+        # =================================================
+        # KEY
+        # =================================================
+
+        key = (
+            cv2.waitKey(1)
+            & 0xFF
+        )
+
+        if key == ord("q"):
+
+            print()
+            print(
+                "Stopping local camera..."
+            )
+
+            break
+
+    # =====================================================
+    # CLEANUP
+    # =====================================================
+
+    camera.release()
+
+    cv2.destroyAllWindows()
+
+    print()
+    print(
+        "=============================================="
+    )
+
+    print(
+        "FACE RECOGNITION STOPPED"
+    )
+
+    print(
+        "Date:",
+        TODAY
+    )
+
+    print(
+        "Period:",
+        PERIOD_NO
+    )
+
+    print(
+        "Session:",
+        SESSION_ID
+    )
+
+    print(
+        "=============================================="
+    )
+
+    print()
+
 
 # =========================================================
-# CLEANUP
+# MAIN
 # =========================================================
 
-camera.release()
+if __name__ == "__main__":
 
-cv2.destroyAllWindows()
+    # Get period from command line
 
-conn.close()
+    PERIOD_NO = 1
 
-print()
+    if len(sys.argv) > 1:
 
-print(
-    "=============================================="
-)
+        try:
 
-print(
-    "FACE RECOGNITION STOPPED"
-)
+            PERIOD_NO = int(
+                sys.argv[1]
+            )
 
-print(
-    "Date:",
-    TODAY
-)
+        except ValueError:
 
-print(
-    "Period:",
-    PERIOD_NO
-)
+            PERIOD_NO = 1
 
-print(
-    "Session:",
-    SESSION_ID
-)
+    if PERIOD_NO < 1 or PERIOD_NO > 4:
 
-print(
-    "=============================================="
-)
+        PERIOD_NO = 1
 
-print()
+    # Initialize recognition
+
+    success = initialize_face_recognition(
+        PERIOD_NO
+    )
+
+    if not success:
+
+        print()
+        print(
+            "Face recognition initialization failed."
+        )
+
+        sys.exit(1)
+
+    # Run local camera
+
+    run_local_camera()
