@@ -353,6 +353,13 @@ ensure_hitl_schema()
 # =========================================================
 # AUDIT FUNCTION
 # =========================================================
+# =========================================================
+# AUDIT FUNCTION
+# =========================================================
+
+# =========================================================
+# WRITE ATTENDANCE AUDIT
+# =========================================================
 
 def write_audit(
     conn,
@@ -362,6 +369,163 @@ def write_audit(
     reason,
     changed_by
 ):
+
+    now = datetime.now().strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
+
+    # -----------------------------------------------------
+    # OLD STATUS
+    # -----------------------------------------------------
+
+    previous_status = (
+        attendance_row["final_status"]
+        if attendance_row["final_status"]
+        else "Present"
+    )
+
+    # -----------------------------------------------------
+    # STUDENT NAME
+    # -----------------------------------------------------
+
+    try:
+
+        student_name = attendance_row["name"]
+
+    except Exception:
+
+        student_name = None
+
+
+    if not student_name:
+
+        student_name = "Unknown Student"
+
+
+    # -----------------------------------------------------
+    # AI VALUES
+    # -----------------------------------------------------
+
+    ai_status = None
+    ai_confidence = None
+
+    try:
+        ai_status = attendance_row["ai_status"]
+    except Exception:
+        pass
+
+    try:
+        ai_confidence = attendance_row["ai_confidence"]
+    except Exception:
+        pass
+
+
+    # -----------------------------------------------------
+    # INSERT AUDIT RECORD
+    # -----------------------------------------------------
+
+    conn.execute(
+        """
+        INSERT INTO attendance_audit
+        (
+            attendance_id,
+            register_no,
+            student_name,
+            previous_status,
+            new_status,
+            ai_status,
+            ai_confidence,
+            action,
+            reason,
+            changed_by,
+            changed_at
+        )
+
+        VALUES
+        (
+            ?,
+            ?,
+            ?,
+            ?,
+            ?,
+            ?,
+            ?,
+            ?,
+            ?,
+            ?,
+            ?
+        )
+        """,
+
+        (
+            attendance_row["id"],
+            attendance_row["register_no"],
+            student_name,
+            previous_status,
+            new_status,
+            ai_status,
+            ai_confidence,
+            action,
+            reason,
+            changed_by,
+            now
+        )
+    )
+    now = datetime.now().strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
+
+    # Get previous attendance status
+    previous_status = (
+        attendance_row["final_status"]
+        or "Present"
+    )
+
+    # Get student name
+    if (
+        "name" in attendance_row.keys()
+        and attendance_row["name"]
+    ):
+        student_name = attendance_row["name"]
+    else:
+        student_name = "Unknown Student"
+
+    # =====================================================
+    # INSERT AUDIT RECORD
+    # =====================================================
+
+    conn.execute(
+        """
+        INSERT INTO attendance_audit
+        (
+            attendance_id,
+            register_no,
+            student_name,
+            previous_status,
+            new_status,
+            ai_status,
+            ai_confidence,
+            action,
+            reason,
+            changed_by,
+            changed_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            attendance_row["id"],
+            attendance_row["register_no"],
+            student_name,
+            previous_status,
+            new_status,
+            attendance_row["ai_status"],
+            attendance_row["ai_confidence"],
+            action,
+            reason,
+            changed_by,
+            now
+        )
+    )
 
     now = datetime.now().strftime(
         "%Y-%m-%d %H:%M:%S"
@@ -1363,7 +1527,6 @@ def review_attendance(
         "/attendance"
     )
 
-
 # =========================================================
 # MANUAL ATTENDANCE
 # =========================================================
@@ -1375,8 +1538,12 @@ def review_attendance(
 def manual_attendance():
 
     if not login_required():
-
         return redirect("/login")
+
+
+    # -----------------------------------------------------
+    # GET FORM DATA
+    # -----------------------------------------------------
 
     register_no = request.form.get(
         "register_no",
@@ -1398,41 +1565,66 @@ def manual_attendance():
         "1"
     ).strip()
 
+
+    # -----------------------------------------------------
+    # BREAK NUMBER
+    # -----------------------------------------------------
+
     try:
 
-        break_no = int(
-            break_no
-        )
+        break_no = int(break_no)
 
     except ValueError:
 
         break_no = 1
 
+
     if break_no < 1 or break_no > 4:
 
         break_no = 1
 
-    if (
-        final_status not in
-        [
-            "Present",
-            "Absent",
-            "Cleared"
-        ]
 
-        or not register_no
+    # -----------------------------------------------------
+    # VALIDATION
+    # -----------------------------------------------------
 
-        or not reason
-    ):
+    if not register_no:
 
         flash(
-            "Register number, status and reason are required.",
+            "Register number is required.",
             "danger"
         )
 
-        return redirect(
-            "/attendance"
+        return redirect("/attendance")
+
+
+    if final_status not in [
+        "Present",
+        "Absent",
+        "Cleared"
+    ]:
+
+        flash(
+            "Invalid attendance status.",
+            "danger"
         )
+
+        return redirect("/attendance")
+
+
+    if not reason:
+
+        flash(
+            "Reason is required.",
+            "danger"
+        )
+
+        return redirect("/attendance")
+
+
+    # -----------------------------------------------------
+    # DATE/TIME
+    # -----------------------------------------------------
 
     now = datetime.now()
 
@@ -1448,208 +1640,384 @@ def manual_attendance():
         "%Y-%m-%d %H:%M:%S"
     )
 
+
     session_id = (
         today
         + "-BREAK-"
         + str(break_no)
     )
 
+
+    # -----------------------------------------------------
+    # DATABASE
+    # -----------------------------------------------------
+
     conn = get_connection()
-
-    student = conn.execute(
-        """
-        SELECT *
-        FROM students
-        WHERE register_no = ?
-        """,
-
-        (register_no,)
-    ).fetchone()
-
-    if student is None:
-
-        conn.close()
-
-        flash(
-            "Student register number not found.",
-            "danger"
-        )
-
-        return redirect(
-            "/attendance"
-        )
-
-    existing = conn.execute(
-        """
-        SELECT *
-
-        FROM attendance
-
-        WHERE register_no = ?
-
-        AND attendance_date = ?
-
-        AND break_no = ?
-        """,
-
-        (
-            register_no,
-            today,
-            break_no
-        )
-    ).fetchone()
-
-    if existing:
-
-        conn.close()
-
-        flash(
-            "Attendance already exists for this student in this period.",
-            "warning"
-        )
-
-        return redirect(
-            "/attendance"
-        )
-
-    conn.execute(
-        """
-        INSERT INTO attendance
-        (
-            register_no,
-            attendance_date,
-            attendance_time,
-            session_id,
-            break_no,
-            ai_status,
-            human_status,
-            final_status,
-            review_status,
-            reviewed_by,
-            reviewed_at,
-            correction_reason,
-            updated_at
-        )
-
-        VALUES
-        (
-            ?, ?, ?, ?, ?,
-            'Not Recognized',
-            ?, ?,
-            'Human Verified',
-            ?, ?, ?, ?
-        )
-        """,
-
-        (
-            register_no,
-            today,
-            current_time,
-            session_id,
-            break_no,
-            final_status,
-            final_status,
-            session.get(
-                "admin",
-                "admin"
-            ),
-            stamp,
-            reason,
-            stamp
-        )
-    )
-
-    attendance_id = conn.execute(
-        "SELECT last_insert_rowid()"
-    ).fetchone()[0]
-
-    row = conn.execute(
-        """
-        SELECT
-
-            attendance.*,
-
-            students.name
-
-        FROM attendance
-
-        LEFT JOIN students
-
-        ON attendance.register_no =
-           students.register_no
-
-        WHERE attendance.id = ?
-        """,
-
-        (attendance_id,)
-    ).fetchone()
-
-    write_audit(
-        conn,
-
-        row,
-
-        final_status,
-
-        "MANUAL_"
-        + final_status.upper(),
-
-        reason,
-
-        session.get(
-            "admin",
-            "admin"
-        )
-    )
-
-    conn.commit()
-
-    conn.close()
 
     try:
 
-        firebase_service.sync_attendance(
-            row
+        # -------------------------------------------------
+        # FIND STUDENT
+        # -------------------------------------------------
+
+        student = conn.execute(
+            """
+            SELECT *
+            FROM students
+            WHERE register_no = ?
+            """,
+
+            (register_no,)
+        ).fetchone()
+
+
+        if student is None:
+
+            flash(
+                "Student register number not found.",
+                "danger"
+            )
+
+            return redirect("/attendance")
+
+
+        # -------------------------------------------------
+        # CHECK EXISTING ATTENDANCE
+        # -------------------------------------------------
+
+        existing = conn.execute(
+            """
+            SELECT *
+            FROM attendance
+
+            WHERE register_no = ?
+
+            AND attendance_date = ?
+
+            AND break_no = ?
+            """,
+
+            (
+                register_no,
+                today,
+                break_no
+            )
+        ).fetchone()
+
+
+        if existing:
+
+            # ---------------------------------------------
+            # IMPORTANT:
+            # UPDATE EXISTING RECORD INSTEAD OF IGNORING IT
+            # ---------------------------------------------
+
+            old_status = (
+                existing["final_status"]
+                or "Present"
+            )
+
+
+            attendance_id = existing["id"]
+
+
+            # ---------------------------------------------
+            # GET STUDENT NAME
+            # ---------------------------------------------
+
+            row = conn.execute(
+                """
+                SELECT
+                    attendance.*,
+                    students.name
+
+                FROM attendance
+
+                LEFT JOIN students
+                ON attendance.register_no =
+                   students.register_no
+
+                WHERE attendance.id = ?
+                """,
+
+                (attendance_id,)
+            ).fetchone()
+
+
+            # ---------------------------------------------
+            # WRITE AUDIT FIRST
+            # ---------------------------------------------
+
+            write_audit(
+                conn,
+                row,
+                final_status,
+                "MANUAL_" + final_status.upper(),
+                reason,
+                session.get(
+                    "admin",
+                    "Admin"
+                )
+            )
+
+
+            # ---------------------------------------------
+            # UPDATE ATTENDANCE
+            # ---------------------------------------------
+
+            conn.execute(
+                """
+                UPDATE attendance
+
+                SET
+                    human_status = ?,
+                    final_status = ?,
+                    review_status = 'Human Verified',
+                    reviewed_by = ?,
+                    reviewed_at = ?,
+                    correction_reason = ?,
+                    updated_at = ?
+
+                WHERE id = ?
+                """,
+
+                (
+                    final_status,
+                    final_status,
+                    session.get(
+                        "admin",
+                        "Admin"
+                    ),
+                    stamp,
+                    reason,
+                    stamp,
+                    attendance_id
+                )
+            )
+
+
+            conn.commit()
+
+
+            flash(
+                "Attendance updated and audit history saved.",
+                "success"
+            )
+
+
+            return redirect(
+                "/attendance"
+            )
+
+
+        # -------------------------------------------------
+        # CREATE NEW ATTENDANCE
+        # -------------------------------------------------
+
+        conn.execute(
+            """
+            INSERT INTO attendance
+            (
+                register_no,
+                attendance_date,
+                attendance_time,
+                session_id,
+                break_no,
+                ai_status,
+                human_status,
+                final_status,
+                review_status,
+                reviewed_by,
+                reviewed_at,
+                correction_reason,
+                updated_at
+            )
+
+            VALUES
+            (
+                ?,
+                ?,
+                ?,
+                ?,
+                ?,
+                'Not Recognized',
+                ?,
+                ?,
+                'Human Verified',
+                ?,
+                ?,
+                ?,
+                ?
+            )
+            """,
+
+            (
+                register_no,
+                today,
+                current_time,
+                session_id,
+                break_no,
+                final_status,
+                final_status,
+                session.get(
+                    "admin",
+                    "Admin"
+                ),
+                stamp,
+                reason,
+                stamp
+            )
         )
 
-    except Exception:
 
-        pass
+        # -------------------------------------------------
+        # GET NEW ID
+        # -------------------------------------------------
 
-    flash(
-        "Attendance saved.",
-        "success"
-    )
+        attendance_id = conn.execute(
+            "SELECT last_insert_rowid()"
+        ).fetchone()[0]
+
+
+        # -------------------------------------------------
+        # GET COMPLETE RECORD
+        # -------------------------------------------------
+
+        row = conn.execute(
+            """
+            SELECT
+                attendance.*,
+                students.name
+
+            FROM attendance
+
+            LEFT JOIN students
+            ON attendance.register_no =
+               students.register_no
+
+            WHERE attendance.id = ?
+            """,
+
+            (attendance_id,)
+        ).fetchone()
+
+
+        # -------------------------------------------------
+        # WRITE AUDIT
+        # -------------------------------------------------
+
+        write_audit(
+            conn,
+            row,
+            final_status,
+            "MANUAL_" + final_status.upper(),
+            reason,
+            session.get(
+                "admin",
+                "Admin"
+            )
+        )
+
+
+        # -------------------------------------------------
+        # COMMIT
+        # -------------------------------------------------
+
+        conn.commit()
+
+
+        flash(
+            "Attendance saved and audit history created.",
+            "success"
+        )
+
+
+    except Exception as e:
+
+        conn.rollback()
+
+        print(
+            "MANUAL ATTENDANCE ERROR:",
+            str(e)
+        )
+
+        flash(
+            "Attendance error: "
+            + str(e),
+            "danger"
+        )
+
+    finally:
+
+        conn.close()
+
 
     return redirect(
         "/attendance"
     )
 
-
 # =========================================================
-# ATTENDANCE HISTORY
+# ATTENDANCE AUDIT HISTORY
 # =========================================================
 
 @app.route("/attendance_history")
 def attendance_history():
 
     if not login_required():
-
         return redirect("/login")
 
     conn = get_connection()
 
-    audit = conn.execute(
-        """
-        SELECT *
+    try:
 
-        FROM attendance_audit
+        audit = conn.execute(
+            """
+            SELECT
+                id,
+                attendance_id,
+                register_no,
+                student_name,
+                previous_status,
+                new_status,
+                ai_status,
+                ai_confidence,
+                action,
+                reason,
+                changed_by,
+                changed_at
 
-        ORDER BY changed_at DESC
-        """
-    ).fetchall()
+            FROM attendance_audit
 
-    conn.close()
+            ORDER BY
+                changed_at DESC,
+                id DESC
+            """
+        ).fetchall()
+
+        print(
+            "AUDIT RECORDS:",
+            len(audit)
+        )
+
+    except Exception as e:
+
+        print(
+            "AUDIT HISTORY ERROR:",
+            str(e)
+        )
+
+        audit = []
+
+        flash(
+            "Could not load audit history: "
+            + str(e),
+            "danger"
+        )
+
+    finally:
+
+        conn.close()
+
 
     return render_template(
         "attendance_history.html",

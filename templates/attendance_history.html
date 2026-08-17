@@ -1,58 +1,534 @@
 {% extends "base.html" %}
 
-{% block title %}Attendance Audit History{% endblock %}
+{% block title %}
+Attendance Audit History
+{% endblock %}
 
 {% block content %}
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h2>Attendance Audit History</h2>
-        <p class="text-muted mb-0">Every manual attendance change is retained here.</p>
-    </div>
-    <a href="/attendance" class="btn btn-secondary">Back to Attendance</a>
-</div>
+<div class="container mt-4 mb-5">
 
-<div class="card shadow">
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-bordered table-striped align-middle">
-                <thead class="table-dark">
-                    <tr>
-                        <th>Date/Time</th>
-                        <th>Student</th>
-                        <th>Register No</th>
-                        <th>AI</th>
-                        <th>Previous</th>
-                        <th>New</th>
-                        <th>Action</th>
-                        <th>Reason</th>
-                        <th>Changed By</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% if audit %}
-                        {% for row in audit %}
-                        <tr>
-                            <td>{{ row["changed_at"] }}</td>
-                            <td>{{ row["student_name"] }}</td>
-                            <td>{{ row["register_no"] }}</td>
-                            <td>{{ row["ai_status"] }} {{ "%.2f"|format(row["ai_confidence"]) if row["ai_confidence"] is not none else "" }}</td>
-                            <td>{{ row["previous_status"] }}</td>
-                            <td>{{ row["new_status"] }}</td>
-                            <td>{{ row["action"] }}</td>
-                            <td>{{ row["reason"] }}</td>
-                            <td>{{ row["changed_by"] }}</td>
-                        </tr>
-                        {% endfor %}
-                    {% else %}
-                        <tr>
-                            <td colspan="9" class="text-center">No audit records yet.</td>
-                        </tr>
-                    {% endif %}
-                </tbody>
-            </table>
+    <!-- ================================================= -->
+    <!-- HEADER -->
+    <!-- ================================================= -->
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+            <h2 class="mb-1">
+                Attendance Audit History
+            </h2>
+
+            <p class="text-muted mb-0">
+                Every manual attendance change is retained here.
+            </p>
         </div>
+
+        <div>
+
+            <a
+                href="/attendance"
+                class="btn btn-secondary"
+            >
+                ← Back to Attendance
+            </a>
+
+        </div>
+
     </div>
+
+
+    <!-- ================================================= -->
+    <!-- FLASH MESSAGES -->
+    <!-- ================================================= -->
+
+    {% with messages = get_flashed_messages(
+        with_categories=true
+    ) %}
+
+        {% if messages %}
+
+            {% for category, message in messages %}
+
+                <div
+                    class="alert alert-{{ category }} alert-dismissible fade show"
+                    role="alert"
+                >
+
+                    {{ message }}
+
+                    <button
+                        type="button"
+                        class="btn-close"
+                        data-bs-dismiss="alert"
+                    ></button>
+
+                </div>
+
+            {% endfor %}
+
+        {% endif %}
+
+    {% endwith %}
+
+
+    <!-- ================================================= -->
+    <!-- SUMMARY -->
+    <!-- ================================================= -->
+
+    <div class="row mb-4">
+
+        <div class="col-md-4">
+
+            <div class="card shadow-sm border-0">
+
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        Total Audit Records
+                    </h6>
+
+                    <h2 class="mb-0">
+                        {{ audit|length }}
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card shadow-sm border-0">
+
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        History Type
+                    </h6>
+
+                    <h5 class="mb-0">
+                        Manual Attendance Changes
+                    </h5>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card shadow-sm border-0">
+
+                <div class="card-body">
+
+                    <h6 class="text-muted">
+                        System
+                    </h6>
+
+                    <h5 class="mb-0">
+                        Face Recognition Attendance
+                    </h5>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ================================================= -->
+    <!-- AUDIT TABLE -->
+    <!-- ================================================= -->
+
+    <div class="card shadow">
+
+        <div class="card-header bg-dark text-white">
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <h5 class="mb-0">
+                    Attendance Changes
+                </h5>
+
+                {% if audit %}
+
+                    <span class="badge bg-light text-dark">
+                        {{ audit|length }} Records
+                    </span>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+
+        <div class="card-body p-0">
+
+            {% if audit %}
+
+                <div class="table-responsive">
+
+                    <table
+                        class="table table-bordered table-hover table-striped align-middle mb-0"
+                    >
+
+                        <thead class="table-dark">
+
+                            <tr>
+
+                                <th>
+                                    #
+                                </th>
+
+                                <th>
+                                    Date/Time
+                                </th>
+
+                                <th>
+                                    Student
+                                </th>
+
+                                <th>
+                                    Register No
+                                </th>
+
+                                <th>
+                                    Previous
+                                </th>
+
+                                <th>
+                                    New
+                                </th>
+
+                                <th>
+                                    Action
+                                </th>
+
+                                <th>
+                                    Reason
+                                </th>
+
+                                <th>
+                                    Changed By
+                                </th>
+
+                            </tr>
+
+                        </thead>
+
+
+                        <tbody>
+
+                            {% for record in audit %}
+
+                                <tr>
+
+                                    <!-- NUMBER -->
+
+                                    <td>
+                                        {{ loop.index }}
+                                    </td>
+
+
+                                    <!-- DATE/TIME -->
+
+                                    <td>
+
+                                        <strong>
+                                            {{ record["changed_at"] or "-" }}
+                                        </strong>
+
+                                    </td>
+
+
+                                    <!-- STUDENT -->
+
+                                    <td>
+
+                                        {% if record["student_name"] %}
+
+                                            <strong>
+                                                {{ record["student_name"] }}
+                                            </strong>
+
+                                        {% else %}
+
+                                            <span class="text-danger">
+                                                Unknown Student
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+
+                                    <!-- REGISTER NUMBER -->
+
+                                    <td>
+
+                                        <span class="fw-bold">
+                                            {{ record["register_no"] or "-" }}
+                                        </span>
+
+                                    </td>
+
+
+                                    <!-- PREVIOUS STATUS -->
+
+                                    <td>
+
+                                        {% set previous =
+                                            record["previous_status"] or "-"
+                                        %}
+
+
+                                        {% if previous == "Present" %}
+
+                                            <span class="badge bg-success">
+                                                Present
+                                            </span>
+
+                                        {% elif previous == "Absent" %}
+
+                                            <span class="badge bg-danger">
+                                                Absent
+                                            </span>
+
+                                        {% elif previous == "Cleared" %}
+
+                                            <span class="badge bg-secondary">
+                                                Cleared
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="badge bg-warning text-dark">
+                                                {{ previous }}
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+
+                                    <!-- NEW STATUS -->
+
+                                    <td>
+
+                                        {% set new =
+                                            record["new_status"] or "-"
+                                        %}
+
+
+                                        {% if new == "Present" %}
+
+                                            <span class="badge bg-success">
+                                                Present
+                                            </span>
+
+                                        {% elif new == "Absent" %}
+
+                                            <span class="badge bg-danger">
+                                                Absent
+                                            </span>
+
+                                        {% elif new == "Cleared" %}
+
+                                            <span class="badge bg-secondary">
+                                                Cleared
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="badge bg-warning text-dark">
+                                                {{ new }}
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+
+                                    <!-- ACTION -->
+
+                                    <td>
+
+                                        {% set action =
+                                            record["action"] or "-"
+                                        %}
+
+
+                                        {% if "ABSENT" in action %}
+
+                                            <span class="badge bg-danger">
+                                                {{ action }}
+                                            </span>
+
+                                        {% elif "PRESENT" in action %}
+
+                                            <span class="badge bg-success">
+                                                {{ action }}
+                                            </span>
+
+                                        {% elif "CLEAR" in action %}
+
+                                            <span class="badge bg-secondary">
+                                                {{ action }}
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="badge bg-primary">
+                                                {{ action }}
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+
+                                    <!-- REASON -->
+
+                                    <td>
+
+                                        {% if record["reason"] %}
+
+                                            {{ record["reason"] }}
+
+                                        {% else %}
+
+                                            <span class="text-muted">
+                                                No reason provided
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+
+                                    <!-- CHANGED BY -->
+
+                                    <td>
+
+                                        <span class="badge bg-primary">
+
+                                            {{ record["changed_by"] or "Admin" }}
+
+                                        </span>
+
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <!-- ========================================= -->
+                <!-- NO RECORDS -->
+                <!-- ========================================= -->
+
+                <div class="text-center py-5 px-3">
+
+                    <div
+                        style="
+                            font-size:60px;
+                            margin-bottom:15px;
+                        "
+                    >
+                        📋
+                    </div>
+
+                    <h4>
+                        No audit records yet.
+                    </h4>
+
+                    <p class="text-muted">
+                        Manual attendance changes will appear here.
+                    </p>
+
+                    <a
+                        href="/attendance"
+                        class="btn btn-primary"
+                    >
+                        Go to Attendance
+                    </a>
+
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- ================================================= -->
+    <!-- INFORMATION -->
+    <!-- ================================================= -->
+
+    <div class="alert alert-info mt-4">
+
+        <strong>How Audit History works:</strong>
+
+        <ul class="mb-0 mt-2">
+
+            <li>
+                AI attendance is recorded normally.
+            </li>
+
+            <li>
+                When an admin changes attendance, the old status is saved.
+            </li>
+
+            <li>
+                The new status is saved.
+            </li>
+
+            <li>
+                The reason for the change is saved.
+            </li>
+
+            <li>
+                The administrator who made the change is saved.
+            </li>
+
+            <li>
+                The date and time of the change are saved.
+            </li>
+
+        </ul>
+
+    </div>
+
+
+    <!-- ================================================= -->
+    <!-- BACK BUTTON -->
+    <!-- ================================================= -->
+
+    <div class="mt-3">
+
+        <a
+            href="/attendance"
+            class="btn btn-secondary"
+        >
+            ← Back to Attendance
+        </a>
+
+    </div>
+
 </div>
 
 {% endblock %}

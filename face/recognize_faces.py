@@ -310,6 +310,7 @@ def initialize_face_recognition(period_no=1):
 
     try:
 
+
         recognizer.read(
             TRAINER_FILE
         )
